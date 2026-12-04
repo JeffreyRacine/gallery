@@ -32,7 +32,7 @@ https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/package-reach
   try four six-hour intervals once, at most two dates per refresh. Only
   nonempty intervals reporting a sampling interval of one enter the summary;
   outside retention an empty response is not proof of zero traffic.
-- Publish up to ten entries per table after applying the five-observation
+- Publish up to 25 entries per table after applying the five-observation
   threshold to the combined unsampled counts. `otherPageViews` includes
   suppressed, unlisted and unlabelled pages. Check that it and the named
   pages sum to the longer-window total. Do not treat visits as unique users.

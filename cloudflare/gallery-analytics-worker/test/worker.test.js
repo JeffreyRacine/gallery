@@ -114,7 +114,7 @@ function environment(kv = new MemoryKV()) {
     GALLERY_ORIGIN: "https://jeffreyracine.github.io",
     LOCAL_ORIGINS: "http://127.0.0.1:8765,http://localhost:8765",
     MIN_PUBLIC_COUNT: "5",
-    TOP_LIMIT: "10",
+    TOP_LIMIT: "25",
     STALE_AFTER_HOURS: "12",
     PACKAGE_STALE_AFTER_HOURS: "48",
     PACKAGE_REACH_INGEST_TOKEN: ingestToken,
@@ -176,6 +176,21 @@ test("older six-hour recovery includes only unsampled nonempty intervals, once",
   });
   assert.equal(summary.totals.last30Days.pageViews, 9 * 16);
   assert.deepEqual((await refreshTraffic(env,now,read))[0],summary);
+});
+
+test("all tables default to 25 qualifying rows and omitted views reconcile", () => {
+  const rows = Array.from({ length: 27 }, (_, i) => group({
+    count: i + 4, visits: i + 4,
+    dimensions: { requestPath: `/gallery/${i}.html`, countryName: `Country ${i}`, refererHost: `site${i}.org` }
+  }));
+  const account = { pages: rows, countries: rows, referrers: rows };
+  const day = collectDay({ data: { viewer: { accounts: [account] } } }, ["/gallery/"],
+    "2026-11-21T00:00:00.000Z", generatedAt.toISOString());
+  const summary = summarize([day], "/gallery/", {}, generatedAt);
+  for (const table of [summary.topPages, summary.topCountries, summary.topReferrers]) {
+    assert.equal(table.length, 25);
+  }
+  assert.equal(summary.otherPageViews, 4 + 5);
 });
 
 test("window rollover preserves history and suppression is applied after summation", async () => {

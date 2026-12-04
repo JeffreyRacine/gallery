@@ -128,7 +128,7 @@ export function collectDay(payload, prefixes, from, until) {
 
 export function summarize(days, prefix, env, now) {
   const minimum = boundedInteger(env.MIN_PUBLIC_COUNT, 5, 5, 1000);
-  const limit = boundedInteger(env.TOP_LIMIT, 10, 1, 25);
+  const limit = boundedInteger(env.TOP_LIMIT, 25, 1, 25);
   const tables = { pages: new Map(), countries: new Map(), referrers: new Map() };
   const totals = { last7Days: { visits: 0, pageViews: 0 }, last30Days: { visits: 0, pageViews: 0 } };
   const midnight = Date.parse(now.toISOString().slice(0, 10));
