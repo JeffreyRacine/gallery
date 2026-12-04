@@ -6,11 +6,10 @@ import {
   loadPackageReach,
   loadResearchSnapshot,
   loadSnapshot,
-  refreshResearchSnapshot,
-  refreshSnapshot
+  refreshTraffic
 } from "../src/index.js";
 import { validatePackageReach } from "../src/package-reach-schema.js";
-import { buildScopedSummary, buildSummary, validateSummary } from "../src/schema.js";
+import { collectDay, summarize, validateSummary } from "../src/schema.js";
 
 const generatedAt = new Date("2026-11-21T18:00:00Z");
 const ingestToken = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
@@ -24,121 +23,21 @@ function group({ count, visits, dimensions = {}, sampleInterval = 1 }) {
   };
 }
 
-function graphQLPayload() {
-  return {
-    data: {
-      viewer: {
-        accounts: [{
-          totals7: [group({ count: 120, visits: 72 })],
-          totals30: [group({ count: 480, visits: 260, sampleInterval: 2 })],
-          pages30: [
-            group({ count: 90, visits: 40, dimensions: { requestPath: "/gallery/quickstarts.html" } }),
-            group({ count: 35, visits: 20, dimensions: { requestPath: "/gallery/regression.html" } }),
-            group({ count: 500, visits: 300, dimensions: { requestPath: "/research/index.html" } }),
-            group({ count: 4, visits: 4, dimensions: { requestPath: "/gallery/rare.html" } })
-          ],
-          countries30: [
-            group({ count: 100, visits: 50, dimensions: { countryName: "Canada" } }),
-            group({ count: 9, visits: 4, dimensions: { countryName: "France" } })
-          ],
-          referrers30: [
-            group({ count: 60, visits: 30, dimensions: { refererHost: "CRAN.R-project.org" } }),
-            group({ count: 25, visits: 12, dimensions: { refererHost: "" } }),
-            group({ count: 8, visits: 3, dimensions: { refererHost: "small.example" } })
-          ]
-        }]
-      }
-    }
-  };
+function payload(interval = 1) {
+  const rows = [
+    [9, 5, "/gallery/", "CA", "example.org"],
+    [4, 2, "/gallery/index.html", "FR", ""],
+    [3, 3, "/gallery/small.html?private=yes", "FR", ""],
+    [80, 40, "/research/", "US", "research.org"],
+    [90, 30, "/gallery-other/", "ES", "other.org"]
+  ].map(([count, visits, requestPath, countryName, refererHost]) =>
+    group({count, visits, dimensions: { requestPath, countryName, refererHost }, sampleInterval: interval}));
+  return { data: { viewer: { accounts: [{pages: rows, countries: rows, referrers: rows}] } } };
 }
 
-function emptyGraphQLPayload() {
-  return {
-    data: {
-      viewer: {
-        accounts: [{
-          totals7: [],
-          totals30: [],
-          pages30: [],
-          countries30: [],
-          referrers30: []
-        }]
-      }
-    }
-  };
-}
-
-function scopedGraphQLPayload() {
-  const researchHome = group({
-    count: 80,
-    visits: 42,
-    dimensions: { requestPath: "/research/index.html" }
-  });
-  const researchSoftware = group({
-    count: 35,
-    visits: 18,
-    dimensions: { requestPath: "/research/software.html" },
-    sampleInterval: 2
-  });
-  const galleryHome = group({
-    count: 900,
-    visits: 500,
-    dimensions: { requestPath: "/gallery/index.html" }
-  });
-  return {
-    data: {
-      viewer: {
-        accounts: [{
-          pages7: [researchHome, galleryHome],
-          pages30: [researchHome, researchSoftware, galleryHome],
-          countries30: [
-            group({
-              count: 60,
-              visits: 32,
-              dimensions: { requestPath: "/research/index.html", countryName: "Canada" }
-            }),
-            group({
-              count: 15,
-              visits: 8,
-              dimensions: { requestPath: "/research/software.html", countryName: "Canada" }
-            }),
-            group({
-              count: 8,
-              visits: 4,
-              dimensions: { requestPath: "/research/index.html", countryName: "France" }
-            }),
-            group({
-              count: 700,
-              visits: 390,
-              dimensions: { requestPath: "/gallery/index.html", countryName: "United States" }
-            })
-          ],
-          referrers30: [
-            group({
-              count: 40,
-              visits: 21,
-              dimensions: { requestPath: "/research/index.html", refererHost: "google.com" }
-            }),
-            group({
-              count: 20,
-              visits: 11,
-              dimensions: { requestPath: "/research/software.html", refererHost: "google.com" }
-            }),
-            group({
-              count: 12,
-              visits: 6,
-              dimensions: { requestPath: "/research/index.html", refererHost: "" }
-            }),
-            group({
-              count: 600,
-              visits: 340,
-              dimensions: { requestPath: "/gallery/index.html", refererHost: "cran.r-project.org" }
-            })
-          ]
-        }]
-      }
-    }
-  };
+function once(prefix = "/gallery/") {
+  const day = collectDay(payload(), [prefix], "2026-11-21T00:00:00.000Z", generatedAt.toISOString());
+  return summarize([day], prefix, {}, generatedAt);
 }
 
 function packageReachSnapshot() {
@@ -194,6 +93,7 @@ class MemoryKV {
   }
 
   async get(key) {
+    if (Array.isArray(key)) return new Map(key.map(k => [k, JSON.parse(this.values.get(k) ?? "null")]));
     return this.values.has(key) ? this.values.get(key) : null;
   }
 
@@ -222,147 +122,94 @@ function environment(kv = new MemoryKV()) {
   };
 }
 
-test("buildSummary applies scope, suppression, and sampling rules", () => {
-  const summary = buildSummary(graphQLPayload(), {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/gallery/"
-  }, generatedAt);
-
-  assert.deepEqual(summary.totals.last7Days, { visits: 72, pageViews: 120 });
-  assert.deepEqual(summary.totals.last30Days, { visits: 260, pageViews: 480 });
-  assert.deepEqual(summary.topPages, [
-    { path: "/gallery/quickstarts.html", pageViews: 90 },
-    { path: "/gallery/regression.html", pageViews: 35 }
-  ]);
-  assert.deepEqual(summary.topCountries, [{ country: "Canada", visits: 50 }]);
-  assert.deepEqual(summary.topReferrers, [
-    { host: "cran.r-project.org", visits: 30 },
-    { host: "Direct or unavailable", visits: 12 }
-  ]);
-  assert.deepEqual(summary.sampling, { applied: true, sampleInterval: 2 });
-  assert.equal(JSON.stringify(summary).includes("private-test-token"), false);
+test("both sites isolate every metric and reconcile small pages", () => {
+  const g = once(), r = once("/research/");
+  assert.deepEqual(g.totals.last30Days, {visits:10, pageViews:16});
+  assert.deepEqual(g.topPages, [{path:"/gallery/",pageViews:13}]);
+  assert.equal(g.otherPageViews, 3);
+  assert.deepEqual(g.topCountries, [{country:"CA",visits:5},{country:"FR",visits:5}]);
+  assert.deepEqual(g.topReferrers.map(x => x.host), ["Direct or unavailable","example.org"]);
+  assert.deepEqual(r.totals.last7Days, {visits:40,pageViews:80});
+  assert.deepEqual(r.topCountries, [{country:"US",visits:40}]);
+  assert.equal(r.otherPageViews, 0);
+  assert.throws(() => validateSummary({...g,otherPageViews:2}), /reconcile/);
 });
 
-test("buildSummary accepts a valid account with no analytics events yet", () => {
-  const summary = buildSummary(emptyGraphQLPayload(), {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/gallery/"
-  }, generatedAt);
-
-  assert.deepEqual(summary.totals.last7Days, { visits: 0, pageViews: 0 });
-  assert.deepEqual(summary.totals.last30Days, { visits: 0, pageViews: 0 });
-  assert.deepEqual(summary.topPages, []);
-  assert.deepEqual(summary.topCountries, []);
-  assert.deepEqual(summary.topReferrers, []);
-  assert.deepEqual(summary.sampling, { applied: false, sampleInterval: 1 });
-});
-
-test("buildSummary rejects an invalid multi-row aggregate", () => {
-  const payload = graphQLPayload();
-  payload.data.viewer.accounts[0].totals7.push(
-    group({ count: 1, visits: 1 })
-  );
-
-  assert.throws(() => buildSummary(payload, {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/gallery/"
-  }, generatedAt), /at most one aggregate row/u);
-});
-
-test("buildScopedSummary isolates and aggregates the Research path", () => {
-  const summary = buildScopedSummary(scopedGraphQLPayload(), {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/research/"
-  }, generatedAt);
-
-  assert.deepEqual(summary.totals.last7Days, { visits: 42, pageViews: 80 });
-  assert.deepEqual(summary.totals.last30Days, { visits: 60, pageViews: 115 });
-  assert.deepEqual(summary.topPages, [
-    { path: "/research/index.html", pageViews: 80 },
-    { path: "/research/software.html", pageViews: 35 }
-  ]);
-  assert.deepEqual(summary.topCountries, [{ country: "Canada", visits: 40 }]);
-  assert.deepEqual(summary.topReferrers, [
-    { host: "google.com", visits: 32 },
-    { host: "Direct or unavailable", visits: 6 }
-  ]);
-  assert.deepEqual(summary.sampling, { applied: true, sampleInterval: 2 });
-});
-
-test("buildScopedSummary rejects malformed metrics inside the Research path", () => {
-  const payload = scopedGraphQLPayload();
-  payload.data.viewer.accounts[0].pages30[0].count = -1;
-  assert.throws(() => buildScopedSummary(payload, {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/research/"
-  }, generatedAt), /non-negative finite number/u);
-});
-
-test("refreshSnapshot writes only a complete validated response", async () => {
-  const kv = new MemoryKV();
-  const env = environment(kv);
-  const fetchImplementation = async (_url, options) => {
+test("backfill isolates sampled days, recovers the edge, and repeated refreshes replace days", async () => {
+  const env = environment();
+  const now = new Date("2026-12-04T12:00:00Z");
+  const fetchDay = async (_, options) => {
+    const {query, variables} = JSON.parse(options.body);
     assert.equal(options.headers.Authorization, "Bearer private-test-token");
-    const body = JSON.parse(options.body);
-    assert.equal(body.variables.requestHost, "jeffreyracine.github.io");
-    return new Response(JSON.stringify(graphQLPayload()), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
+    assert.equal(variables.requestHost, env.GALLERY_HOST);
+    assert.match(query, /requestPath countryName/);
+    assert.match(query, /requestPath refererHost/);
+    return Response.json(payload(variables.since < "2026-11-27T12:00" ? 10 : 1));
   };
-
-  const summary = await refreshSnapshot(env, generatedAt, fetchImplementation);
-  assert.equal(kv.putCount, 1);
-  assert.deepEqual(await loadSnapshot(env), summary);
+  const [g,r] = await refreshTraffic(env, now, fetchDay);
+  assert.deepEqual(g.coverage, [{from:"2026-11-27T12:02:00.000Z",until:now.toISOString()}]);
+  assert.deepEqual(g.totals.last7Days,{visits:70,pageViews:112});
+  assert.deepEqual(g.totals.last30Days,{visits:80,pageViews:128});
+  assert.equal(r.totals.last30Days.pageViews,640);
+  assert.equal(g.sampling.applied,false);
+  assert.ok(!JSON.stringify([...env.GALLERY_ANALYTICS_CACHE.values]).includes("private=yes"));
+  assert.deepEqual(await refreshTraffic(env,now,fetchDay),[g,r]);
+  assert.deepEqual(await loadSnapshot(env),g);
+  assert.deepEqual(await loadResearchSnapshot(env),r);
+  await assert.rejects(refreshTraffic(env,now,async () => Response.json(payload(10))),/sampled replacement/);
+  await assert.rejects(refreshTraffic(env,now,async () => Response.json({errors:[{}]})),/GraphQL error/);
+  assert.deepEqual(await loadSnapshot(env),g);
 });
 
-test("refreshSnapshot preserves the previous snapshot after a GraphQL error", async () => {
-  const previous = buildSummary(graphQLPayload(), {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/gallery/"
-  }, generatedAt);
-  const kv = new MemoryKV({ "gallery-analytics:summary:v1": JSON.stringify(previous) });
-  const env = environment(kv);
-  const fetchImplementation = async () => new Response(JSON.stringify({
-    data: null,
-    errors: [{ message: "not authorized" }]
-  }), { status: 200, headers: { "Content-Type": "application/json" } });
-
-  await assert.rejects(refreshSnapshot(env, generatedAt, fetchImplementation));
-  assert.equal(kv.putCount, 0);
-  assert.deepEqual(await loadSnapshot(env), previous);
+test("older six-hour recovery includes only unsampled nonempty intervals, once", async () => {
+  const env = environment();
+  const now = new Date("2026-11-29T12:00Z");
+  const read = async (_, options) => {
+    const {since,until} = JSON.parse(options.body).variables;
+    const old = since.startsWith("2026-11-21");
+    const recoverable = old && since.includes("T06:") && until.includes("T12:");
+    return Response.json(payload(old && !recoverable ? 10 : 1));
+  };
+  const [summary] = await refreshTraffic(env,now,read);
+  assert.deepEqual(summary.coverage[0], {
+    from:"2026-11-21T06:00:00.000Z",until:"2026-11-21T12:00:00.000Z"
+  });
+  assert.equal(summary.totals.last30Days.pageViews, 9 * 16);
+  assert.deepEqual((await refreshTraffic(env,now,read))[0],summary);
 });
 
-test("refreshResearchSnapshot writes an independent Research snapshot", async () => {
-  const kv = new MemoryKV();
-  const env = environment(kv);
-  const fetchImplementation = async (_url, options) => {
-    const body = JSON.parse(options.body);
-    assert.match(body.query, /query ResearchAnalytics/u);
-    return new Response(JSON.stringify(scopedGraphQLPayload()), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
-  };
+test("window rollover preserves history and suppression is applied after summation", async () => {
+  const env = environment();
+  env.TOP_LIMIT = "1";
+  const read = async () => Response.json(payload());
+  const start = new Date("2026-11-21T12:00Z");
+  let result;
+  for (let d = 0; d < 32; d++) {
+    [result] = await refreshTraffic(env, new Date(+start + d * 86400000), read);
+  }
+  assert.equal(result.coverage[0].from, "2026-11-23T00:00:00.000Z");
+  assert.equal(result.totals.last30Days.pageViews, 480);
+  assert.equal(result.totals.last7Days.pageViews, 112);
+  assert.equal(result.otherPageViews, 90);
+  assert.ok(env.GALLERY_ANALYTICS_CACHE.values.has("traffic:day:v1:2026-11-21"));
+});
 
-  const summary = await refreshResearchSnapshot(env, generatedAt, fetchImplementation);
-  assert.equal(kv.putCount, 1);
-  assert.deepEqual(await loadResearchSnapshot(env), summary);
-  assert.equal(await loadSnapshot(env), null);
+test("empty, malformed, inconsistent and truncated responses", () => {
+  const p = payload(), a = p.data.viewer.accounts[0];
+  const collect = () => collectDay(p, ["/gallery/"], "start","end");
+  a.pages[0].count = -1;
+  assert.throws(collect,/non-negative/);
+  a.pages[0].count = 9;
+  a.pages = [];
+  assert.throws(collect,/disagree/);
+  a.countries = Array(5000).fill({});
+  assert.throws(collect,/limit/);
+  a.countries = a.referrers = [];
+  assert.equal(collect().sites["/gallery/"].pageViews,0);
 });
 
 test("handleRequest returns a stale last-known-good snapshot", async () => {
-  const summary = buildSummary(graphQLPayload(), {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/gallery/"
-  }, generatedAt);
+  const summary = once();
   const kv = new MemoryKV({ "gallery-analytics:summary:v1": JSON.stringify(summary) });
   const env = environment(kv);
   const request = new Request("https://gallery-analytics.example.workers.dev/v1/summary", {
@@ -378,11 +225,7 @@ test("handleRequest returns a stale last-known-good snapshot", async () => {
 });
 
 test("handleRequest returns the independent Research usage snapshot", async () => {
-  const summary = buildScopedSummary(scopedGraphQLPayload(), {
-    minimumCount: "5",
-    limit: "10",
-    pathPrefix: "/research/"
-  }, generatedAt);
+  const summary = once("/research/");
   const kv = new MemoryKV({ "research-analytics:summary:v1": JSON.stringify(summary) });
   const env = environment(kv);
   const request = new Request(
@@ -394,7 +237,7 @@ test("handleRequest returns the independent Research usage snapshot", async () =
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.status, "current");
-  assert.deepEqual(payload.totals.last30Days, { visits: 60, pageViews: 115 });
+  assert.deepEqual(payload.totals.last30Days, { visits: 40, pageViews: 80 });
 });
 
 test("handleRequest fails closed for missing data and unapproved origins", async () => {

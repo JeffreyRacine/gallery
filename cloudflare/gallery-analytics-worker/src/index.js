@@ -1,4 +1,4 @@
-import { buildScopedSummary, buildSummary, validateSummary } from "./schema.js";
+import { collectDay, summarize, validateSummary } from "./schema.js";
 import { validatePackageReach } from "./package-reach-schema.js";
 
 const GRAPHQL_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
@@ -8,53 +8,23 @@ const PACKAGE_REACH_KEY = "gallery-analytics:package-reach:v1";
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_INGEST_BYTES = 20000;
 
-export const GALLERY_ANALYTICS_QUERY = `
-query GalleryAnalytics(
+export const DAILY_QUERY = `
+query DailyAnalytics(
   $accountTag: string!
   $siteTag: string!
   $requestHost: string!
-  $since7: Time!
-  $since30: Time!
+  $since: Time!
   $until: Time!
 ) {
   viewer {
     accounts(filter: { accountTag: $accountTag }) {
-      totals7: rumPageloadEventsAdaptiveGroups(
-        limit: 1
+      pages: rumPageloadEventsAdaptiveGroups(
+        limit: 5000
         filter: {
           siteTag: $siteTag
           requestHost: $requestHost
           bot: 0
-          datetime_geq: $since7
-          datetime_lt: $until
-        }
-      ) {
-        count
-        sum { visits }
-        avg { sampleInterval }
-      }
-      totals30: rumPageloadEventsAdaptiveGroups(
-        limit: 1
-        filter: {
-          siteTag: $siteTag
-          requestHost: $requestHost
-          bot: 0
-          datetime_geq: $since30
-          datetime_lt: $until
-        }
-      ) {
-        count
-        sum { visits }
-        avg { sampleInterval }
-      }
-      pages30: rumPageloadEventsAdaptiveGroups(
-        limit: 100
-        orderBy: [count_DESC]
-        filter: {
-          siteTag: $siteTag
-          requestHost: $requestHost
-          bot: 0
-          datetime_geq: $since30
+          datetime_geq: $since
           datetime_lt: $until
         }
       ) {
@@ -63,90 +33,13 @@ query GalleryAnalytics(
         sum { visits }
         avg { sampleInterval }
       }
-      countries30: rumPageloadEventsAdaptiveGroups(
-        limit: 100
-        orderBy: [sum_visits_DESC]
-        filter: {
-          siteTag: $siteTag
-          requestHost: $requestHost
-          bot: 0
-          datetime_geq: $since30
-          datetime_lt: $until
-        }
-      ) {
-        count
-        dimensions { countryName }
-        sum { visits }
-        avg { sampleInterval }
-      }
-      referrers30: rumPageloadEventsAdaptiveGroups(
-        limit: 100
-        orderBy: [sum_visits_DESC]
-        filter: {
-          siteTag: $siteTag
-          requestHost: $requestHost
-          bot: 0
-          datetime_geq: $since30
-          datetime_lt: $until
-        }
-      ) {
-        count
-        dimensions { refererHost }
-        sum { visits }
-        avg { sampleInterval }
-      }
-    }
-  }
-}`;
-
-export const RESEARCH_ANALYTICS_QUERY = `
-query ResearchAnalytics(
-  $accountTag: string!
-  $siteTag: string!
-  $requestHost: string!
-  $since7: Time!
-  $since30: Time!
-  $until: Time!
-) {
-  viewer {
-    accounts(filter: { accountTag: $accountTag }) {
-      pages7: rumPageloadEventsAdaptiveGroups(
+      countries: rumPageloadEventsAdaptiveGroups(
         limit: 5000
         filter: {
           siteTag: $siteTag
           requestHost: $requestHost
           bot: 0
-          datetime_geq: $since7
-          datetime_lt: $until
-        }
-      ) {
-        count
-        dimensions { requestPath }
-        sum { visits }
-        avg { sampleInterval }
-      }
-      pages30: rumPageloadEventsAdaptiveGroups(
-        limit: 5000
-        filter: {
-          siteTag: $siteTag
-          requestHost: $requestHost
-          bot: 0
-          datetime_geq: $since30
-          datetime_lt: $until
-        }
-      ) {
-        count
-        dimensions { requestPath }
-        sum { visits }
-        avg { sampleInterval }
-      }
-      countries30: rumPageloadEventsAdaptiveGroups(
-        limit: 5000
-        filter: {
-          siteTag: $siteTag
-          requestHost: $requestHost
-          bot: 0
-          datetime_geq: $since30
+          datetime_geq: $since
           datetime_lt: $until
         }
       ) {
@@ -155,13 +48,13 @@ query ResearchAnalytics(
         sum { visits }
         avg { sampleInterval }
       }
-      referrers30: rumPageloadEventsAdaptiveGroups(
+      referrers: rumPageloadEventsAdaptiveGroups(
         limit: 5000
         filter: {
           siteTag: $siteTag
           requestHost: $requestHost
           bot: 0
-          datetime_geq: $since30
+          datetime_geq: $since
           datetime_lt: $until
         }
       ) {
@@ -187,10 +80,6 @@ function requiredTag(value, label) {
     throw new TypeError(`${label} must be a 32-character hexadecimal tag`);
   }
   return tag;
-}
-
-function dateBefore(date, days) {
-  return new Date(date.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 function allowedOrigins(env) {
@@ -286,7 +175,7 @@ function validateIngestFreshness(snapshot, now) {
   }
 }
 
-async function queryCloudflareWith(query, env, now, fetchImplementation) {
+async function queryDay(env, since, until, fetchImplementation) {
   const accountTag = requiredTag(env.CF_ACCOUNT_TAG, "CF_ACCOUNT_TAG");
   const siteTag = requiredTag(env.CF_SITE_TAG, "CF_SITE_TAG");
   const requestHost = requiredText(env.GALLERY_HOST, "GALLERY_HOST");
@@ -302,14 +191,12 @@ async function queryCloudflareWith(query, env, now, fetchImplementation) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        query,
+        query: DAILY_QUERY,
         variables: {
           accountTag,
           siteTag,
           requestHost,
-          since7: dateBefore(now, 7),
-          since30: dateBefore(now, 30),
-          until: now.toISOString()
+          since, until
         }
       }),
       signal: controller.signal
@@ -329,40 +216,100 @@ async function queryCloudflareWith(query, env, now, fetchImplementation) {
   }
 }
 
-export async function queryCloudflare(env, now = new Date(), fetchImplementation = fetch) {
-  return queryCloudflareWith(GALLERY_ANALYTICS_QUERY, env, now, fetchImplementation);
-}
+const DAY = 86400000;
+const FIRST = Date.parse("2026-11-21");
+const iso = ms => new Date(ms).toISOString();
+const dayKey = ms => "traffic:day:v1:" + iso(ms).slice(0, 10);
 
-export async function queryResearchCloudflare(env, now = new Date(), fetchImplementation = fetch) {
-  return queryCloudflareWith(RESEARCH_ANALYTICS_QUERY, env, now, fetchImplementation);
-}
-
-export async function refreshSnapshot(env, now = new Date(), fetchImplementation = fetch) {
-  if (!env.GALLERY_ANALYTICS_CACHE || typeof env.GALLERY_ANALYTICS_CACHE.put !== "function") {
-    throw new TypeError("GALLERY_ANALYTICS_CACHE binding is required");
+// One private record per UTC date. Re-read recent days for late arrivals,
+// replacing (never adding to) that date. Keep estimates out of public totals.
+export async function refreshTraffic(env, now = new Date(), fetchImplementation = fetch) {
+  const kv = env.GALLERY_ANALYTICS_CACHE;
+  const prefixes = [env.GALLERY_PATH_PREFIX || "/gallery/", env.RESEARCH_PATH_PREFIX || "/research/"];
+  const end = now.getTime();
+  const today = Date.parse(iso(end).slice(0, 10));
+  const dates = Array.from({ length: 30 }, (_, i) => today - i * DAY).filter(t => t >= FIRST);
+  const stored = await kv.get(dates.map(dayKey), "json");
+  const records = new Map(dates.map(t => [t, stored.get(dayKey(t))]));
+  const read = async (from, until) => collectDay(
+    await queryDay(env, iso(from), iso(until), fetchImplementation), prefixes, iso(from), iso(until)
+  );
+  // Protect the expiring edge first. Bound cold starts to the Free subrequest budget.
+  const edge = today - 7 * DAY;
+  const order = [...new Set([edge, ...dates])].filter(t => records.has(t));
+  let attempts = 0;
+  const failures = [];
+  for (const t of order) {
+    const previous = records.get(t);
+    if (previous && t <= edge) continue;
+    if (++attempts > 17) break;
+    const until = Math.min(t + DAY, end);
+    try {
+      const full = await read(t, until);
+      const record = {};
+      const hasData = Object.values(full.sites).some(site => site.pageViews > 0);
+      if (full.sampleInterval === 1 && (t > edge || hasData)) {
+        record.observed = full;
+      } else {
+        record.excluded = {
+          reason: full.sampleInterval > 1 ? "sampled" : "older-empty",
+          sampleInterval: full.sampleInterval,
+          totals: Object.fromEntries(prefixes.map(p => {
+            const { visits, pageViews } = full.sites[p];
+            return [p, { visits, pageViews }];
+          }))
+        };
+        const cutoff = end - 7 * DAY + 120000;
+        if (t === edge && cutoff < until) {
+          const tail = await read(cutoff, until);
+          if (tail.sampleInterval === 1) record.observed = tail;
+        }
+      }
+      // Sampling can change between identical queries. Keep the complete
+      // unsampled date rather than degrading it or blocking newer dates.
+      if (previous?.observed && !record.observed) {
+        if (previous.observed.until === iso(until) && t < today) continue;
+        throw new Error("Refusing a sampled replacement");
+      }
+      if (record.observed && previous?.observed?.until > record.observed.until) {
+        throw new Error("Refusing an older replacement");
+      }
+      await kv.put(dayKey(t), JSON.stringify(record));
+      records.set(t, record);
+    } catch (error) {
+      failures.push(dayKey(t) + ": " + error.message);
+    }
   }
-  const payload = await queryCloudflare(env, now, fetchImplementation);
-  const summary = buildSummary(payload, {
-    minimumCount: env.MIN_PUBLIC_COUNT,
-    limit: env.TOP_LIMIT,
-    pathPrefix: env.GALLERY_PATH_PREFIX || "/gallery/"
-  }, now);
-  await env.GALLERY_ANALYTICS_CACHE.put(SNAPSHOT_KEY, JSON.stringify(summary));
-  return summary;
-}
-
-export async function refreshResearchSnapshot(env, now = new Date(), fetchImplementation = fetch) {
-  if (!env.GALLERY_ANALYTICS_CACHE || typeof env.GALLERY_ANALYTICS_CACHE.put !== "function") {
-    throw new TypeError("GALLERY_ANALYTICS_CACHE binding is required");
+  if (failures.length) throw new Error(failures.join("; "));
+  // Retry previously excluded historical dates once in smaller windows.
+  // Outside retention, an empty result does not establish zero traffic.
+  // Use only disjoint, nonempty, unsampled intervals and never mix them
+  // with a daily estimate. Leave room for the two public KV writes.
+  let budget = Math.min(2, Math.floor((44 - 2 * attempts) / 5));
+  for (const t of dates) {
+    const record = records.get(t);
+    if (!budget || t >= edge || !record?.excluded || record.observed || record.segments) continue;
+    budget--;
+    const segments = [];
+    const intervals = [];
+    for (let start = t; start < t + DAY; start += DAY / 4) {
+      const part = await read(start, start + DAY / 4);
+      const nonempty = Object.values(part.sites).some(site => site.pageViews > 0);
+      intervals.push(nonempty ? part.sampleInterval : null);
+      if (nonempty && part.sampleInterval === 1) segments.push(part);
+    }
+    const updated = { ...record, segments, intervals };
+    await kv.put(dayKey(t), JSON.stringify(updated));
+    records.set(t, updated);
   }
-  const payload = await queryResearchCloudflare(env, now, fetchImplementation);
-  const summary = buildScopedSummary(payload, {
-    minimumCount: env.MIN_PUBLIC_COUNT,
-    limit: env.TOP_LIMIT,
-    pathPrefix: env.RESEARCH_PATH_PREFIX || "/research/"
-  }, now);
-  await env.GALLERY_ANALYTICS_CACHE.put(RESEARCH_SNAPSHOT_KEY, JSON.stringify(summary));
-  return summary;
+  const days = dates.reverse().flatMap(t => {
+    const record = records.get(t);
+    return record?.observed ? [record.observed] : (record?.segments || []);
+  });
+  const summaries = prefixes.map(prefix => summarize(days, prefix, env, now));
+  await kv.put(SNAPSHOT_KEY, JSON.stringify(summaries[0]));
+  await kv.put(RESEARCH_SNAPSHOT_KEY, JSON.stringify(summaries[1]));
+  return summaries;
 }
 
 export async function loadSnapshot(env) {
@@ -477,22 +424,6 @@ export default {
     return handleRequest(request, env);
   },
   async scheduled(_controller, env) {
-    const results = await Promise.allSettled([
-      refreshSnapshot(env),
-      refreshResearchSnapshot(env)
-    ]);
-    const labels = ["Gallery", "Research"];
-    let failed = false;
-    results.forEach((result, index) => {
-      if (result.status === "rejected") {
-        failed = true;
-        const error = result.reason;
-        console.error(`${labels[index]} analytics refresh failed`,
-          error instanceof Error ? error.message : "unknown error");
-      }
-    });
-    if (failed) {
-      throw new Error("One or more analytics refreshes failed");
-    }
+    await refreshTraffic(env);
   }
 };

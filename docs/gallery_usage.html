@@ -429,7 +429,7 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p>This page summarizes how readers are finding and using the Gallery. Counts are aggregated by Cloudflare Web Analytics and refreshed automatically several times each day.</p>
+<p>These figures describe visits to the Gallery. The tables cover the last 30 calendar days, or the shorter period shown below. Counts refresh every six hours and include today up to the last refresh.</p>
 <div class="gallery-usage" data-gallery-usage="" data-path-prefix="/gallery/" data-endpoint="https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/summary">
 <p class="gallery-usage__status" data-usage-status="" role="status" aria-live="polite">
 Loading the current usage summary...
@@ -508,10 +508,7 @@ Loading the current usage summary...
 </section>
 </div>
 
-<p class="gallery-usage__sampling" data-usage-sampling="" hidden="">
-Cloudflare applied adaptive sampling to at least one displayed aggregate; the
-reported counts are sampling-adjusted estimates.
-</p>
+
 </div>
 
 <noscript>
@@ -567,9 +564,9 @@ available from CRAN, R Observatory, and R-universe.
 </section>
 <section id="how-to-interpret-the-counts" class="level2">
 <h2 class="anchored" data-anchor-id="how-to-interpret-the-counts">How to interpret the counts</h2>
-<p>A <strong>page view</strong> records a successfully loaded Gallery page. A <strong>visit</strong> begins when a page view arrives from another website or a direct link; one visit may therefore include several page views. These are not labelled as unique visitors.</p>
-<p>Tracking began on November 21, 2026. Until 30 days have elapsed, the rolling totals cover only the shorter period since tracking began.</p>
-<p>Cloudflare Web Analytics is browser-based, so the figures can omit readers who block JavaScript or analytics requests. Recognized bots are excluded. Countries and referring sites with fewer than five visits are not displayed, and the public summary contains no raw IP addresses, query strings, or individual visit records.</p>
+<p>A <strong>page view</strong> is a page load recorded by Cloudflare Web Analytics. A <strong>visit</strong> begins with a direct arrival or a referral from another website and may include several page views. Neither count measures unique readers.</p>
+<p>We retain daily counts for this site alone. Only intervals that Cloudflare reports as unsampled are included. Earlier sampled estimates are not added to the totals. Days follow UTC. Readers who block analytics or JavaScript may be missed, and recognized bots are excluded.</p>
+<p>Each table lists at most ten entries. A page needs five views to be named; <strong>Other pages</strong> includes all remaining views. Countries and referring sites need five visits to be listed, so their rows need not sum to total visits. The public summary contains no IP addresses or individual visit records.</p>
 <script type="module" src="www/js/gallery-usage.js"></script>
 
 

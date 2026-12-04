@@ -3,8 +3,7 @@
 This Worker exposes privacy-preserving Gallery and Research traffic summaries,
 plus a shared package-reach summary. Cloudflare Web Analytics supplies the
 traffic data. A daily GitHub workflow uses `packageRank`, `cranlogs`, and
-current CRAN metadata to publish a separate package snapshot. Only validated
-aggregates are cached in Workers KV.
+current CRAN metadata to publish a separate package snapshot. Workers KV holds private daily aggregates and the latest public summaries.
 
 Public endpoints:
 
@@ -18,11 +17,30 @@ https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/package-reach
 
 - The public API has three read-only routes: `GET /v1/summary`,
   `GET /v1/research-summary`, and `GET /v1/package-reach`.
-- The GraphQL query and its 7- and 30-day windows are fixed in source.
-- Gallery and Research traffic are stored independently. The Research summary
-  is assembled only from paths below `/research/`; the Gallery summary retains
-  its established `/gallery/` contract.
-- Country/referrer counts below five are omitted.
+- Query the shared beacon by UTC date. Restrict every metric to its site path
+  before aggregating. Store page, country and referrer counts separately,
+  not combinations of these dimensions or individual events.
+- Private keys `traffic:day:v1:YYYY-MM-DD` persist after they leave the public
+  windows. Replace recent dates on refresh to pick up late arrivals; never
+  sum repeated snapshots. Earlier sampled estimates are kept separately as
+  excluded totals, never used to name countries or referrers.
+- The two public windows use today (partial) and the preceding 6 or 29 UTC
+  dates. `coverage` gives the actual half-open intervals represented in the
+  longer window. Gaps are not zeroes. The initial recovery tries each date
+  back to tracking inception within the window and the still-retained part
+  of the boundary date when a full day is sampled. For older excluded dates,
+  try four six-hour intervals once, at most two dates per refresh. Only
+  nonempty intervals reporting a sampling interval of one enter the summary;
+  outside retention an empty response is not proof of zero traffic.
+- Publish up to ten entries per table after applying the five-observation
+  threshold to the combined unsampled counts. `otherPageViews` includes
+  suppressed, unlisted and unlabelled pages. Check that it and the named
+  pages sum to the longer-window total. Do not treat visits as unique users.
+- If a query fails or hits the row limit, retain prior public results and
+  retry on the next scheduled refresh. Successful private dates survive a
+  failed run. A fresh but sampled replacement cannot displace a previously
+  observed complete date. Check freshness and coverage on both endpoints
+  after deployment. The two KV writes propagate independently.
 - Analytics and package-ingest credentials are secrets and must never enter
   this repository.
 - A failed refresh leaves the last valid KV snapshot unchanged.
@@ -99,6 +117,4 @@ traffic totals with Cloudflare and package counts with the named source windows.
 
 ## Rollback
 
-Disable the Worker and revoke both Worker secrets. The Gallery remains
-operational and its usage page falls back to unavailable messages. Removing the
-browser beacon is a separate one-line Quarto change.
+Roll back the Worker version without deleting the KV namespace or rotating unrelated package-ingest credentials. Keep the daily records. Do not republish legacy host-wide totals as site-specific counts.

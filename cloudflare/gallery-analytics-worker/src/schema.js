@@ -18,7 +18,8 @@ function finiteCount(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     throw new TypeError(`${label} must be a non-negative finite number`);
   }
-  return Math.round(value);
+  if (!Number.isSafeInteger(value)) throw new TypeError(`${label} must be an integer`);
+  return value;
 }
 
 function boundedInteger(value, fallback, minimum, maximum) {
@@ -59,291 +60,111 @@ function cleanHost(value) {
   return host;
 }
 
-function groupMetric(group, metric, label) {
-  const current = requireObject(group, label);
-  if (metric === "pageViews") {
-    return finiteCount(current.count, `${label}.count`);
-  }
-  const sum = requireObject(current.sum, `${label}.sum`);
-  return finiteCount(sum.visits, `${label}.sum.visits`);
+
+const dimensions = {
+  pages: ["requestPath", "pageViews"],
+  countries: ["countryName", "visits"],
+  referrers: ["refererHost", "visits"]
+};
+
+function add(map, key, n) {
+  if (n) map.set(key, (map.get(key) || 0) + n);
 }
 
-function groupSampleInterval(group, label) {
-  const current = requireObject(group, label);
-  const avg = requireObject(current.avg, `${label}.avg`);
-  const interval = avg.sampleInterval;
-  if (typeof interval !== "number" || !Number.isFinite(interval) || interval < 1) {
-    throw new TypeError(`${label}.avg.sampleInterval must be at least one`);
-  }
-  return interval;
-}
-
-function totalFrom(groups, label) {
-  const rows = requireArray(groups, label);
-  if (rows.length === 0) {
-    return {
-      pageViews: 0,
-      visits: 0,
-      sampleInterval: 1
-    };
-  }
-  if (rows.length > 1) {
-    throw new TypeError(`${label} must contain at most one aggregate row`);
-  }
-  const row = rows[0];
-  return {
-    pageViews: groupMetric(row, "pageViews", `${label}[0]`),
-    visits: groupMetric(row, "visits", `${label}[0]`),
-    sampleInterval: groupSampleInterval(row, `${label}[0]`)
-  };
-}
-
-function scopedGroups(groups, options) {
-  const rows = requireArray(groups, options.label);
-  const collected = [];
-  let maximumSampleInterval = 1;
-
-  rows.forEach((group, index) => {
-    const label = `${options.label}[${index}]`;
-    const current = requireObject(group, label);
-    const dimensions = requireObject(current.dimensions, `${label}.dimensions`);
-    const sampleInterval = groupSampleInterval(current, label);
-    try {
-      cleanPath(dimensions.requestPath, options.pathPrefix);
-      collected.push({ current, dimensions, label });
-      maximumSampleInterval = Math.max(maximumSampleInterval, sampleInterval);
-    } catch {
-      // Rows outside the requested site path are deliberately excluded.
-    }
-  });
-
-  return { rows: collected, sampleInterval: maximumSampleInterval };
-}
-
-function scopedTotal(groups, options) {
-  const scoped = scopedGroups(groups, options);
-  return {
-    pageViews: scoped.rows.reduce(
-      (total, row) => total + groupMetric(row.current, "pageViews", row.label),
-      0
-    ),
-    visits: scoped.rows.reduce(
-      (total, row) => total + groupMetric(row.current, "visits", row.label),
-      0
-    ),
-    sampleInterval: scoped.sampleInterval
-  };
-}
-
-function scopedTopRows(groups, options) {
-  const scoped = scopedGroups(groups, options);
-  const aggregated = new Map();
-
-  scoped.rows.forEach(({ current, dimensions, label }) => {
-    const count = groupMetric(current, options.metric, label);
-    try {
-      const value = options.clean(dimensions[options.dimension]);
-      aggregated.set(value, (aggregated.get(value) || 0) + count);
-    } catch {
-      // Invalid public labels are omitted without exposing the raw dimension.
-    }
-  });
-
-  const rows = [...aggregated.entries()]
-    .map(([value, count]) => ({ value, count }))
-    .filter((row) => row.count >= options.minimumCount)
-    .sort((left, right) => right.count - left.count || left.value.localeCompare(right.value))
-    .slice(0, options.limit);
-
-  return { rows, sampleInterval: scoped.sampleInterval };
-}
-
-function topRows(groups, options) {
-  const rows = requireArray(groups, options.label);
-  const collected = [];
-  let maximumSampleInterval = 1;
-
-  rows.forEach((group, index) => {
-    const label = `${options.label}[${index}]`;
-    const current = requireObject(group, label);
-    const dimensions = requireObject(current.dimensions, `${label}.dimensions`);
-    const count = groupMetric(current, options.metric, label);
-    maximumSampleInterval = Math.max(maximumSampleInterval, groupSampleInterval(current, label));
-
-    if (count < options.minimumCount) {
-      return;
-    }
-
-    try {
-      const value = options.clean(dimensions[options.dimension]);
-      collected.push({ value, count });
-    } catch {
-      // Invalid or out-of-scope dimensions are omitted from the public result.
-    }
-  });
-
-  collected.sort((left, right) => right.count - left.count || left.value.localeCompare(right.value));
-
-  return {
-    rows: collected.slice(0, options.limit),
-    sampleInterval: maximumSampleInterval
-  };
-}
-
-export function buildSummary(payload, configuration, generatedAt = new Date()) {
-  const root = requireObject(payload, "GraphQL response");
-  const data = requireObject(root.data, "GraphQL response.data");
-  const viewer = requireObject(data.viewer, "GraphQL response.data.viewer");
-  const accounts = requireArray(viewer.accounts, "GraphQL response.data.viewer.accounts");
-  if (accounts.length !== 1) {
-    throw new TypeError("GraphQL response must contain exactly one account");
-  }
-
-  const account = requireObject(accounts[0], "GraphQL account");
-  const minimumCount = boundedInteger(configuration.minimumCount, 5, 2, 1000);
-  const limit = boundedInteger(configuration.limit, 10, 1, 25);
-  const pathPrefix = cleanText(configuration.pathPrefix, "Gallery path prefix", 100);
-  const last7Days = totalFrom(account.totals7, "totals7");
-  const last30Days = totalFrom(account.totals30, "totals30");
-
-  const pages = topRows(account.pages30, {
-    label: "pages30",
-    metric: "pageViews",
-    dimension: "requestPath",
-    minimumCount,
-    limit,
-    clean: (value) => cleanPath(value, pathPrefix)
-  });
-  const countries = topRows(account.countries30, {
-    label: "countries30",
-    metric: "visits",
-    dimension: "countryName",
-    minimumCount,
-    limit,
-    clean: (value) => cleanText(value, "country", 100)
-  });
-  const referrers = topRows(account.referrers30, {
-    label: "referrers30",
-    metric: "visits",
-    dimension: "refererHost",
-    minimumCount,
-    limit,
-    clean: cleanHost
-  });
-
-  const sampleInterval = Math.max(
-    last7Days.sampleInterval,
-    last30Days.sampleInterval,
-    pages.sampleInterval,
-    countries.sampleInterval,
-    referrers.sampleInterval
-  );
-
-  const summary = {
-    schemaVersion: SCHEMA_VERSION,
-    generatedAt: generatedAt.toISOString(),
-    status: "current",
-    totals: {
-      last7Days: {
-        visits: last7Days.visits,
-        pageViews: last7Days.pageViews
-      },
-      last30Days: {
-        visits: last30Days.visits,
-        pageViews: last30Days.pageViews
+// Discard cross-dimension combinations before storage. Never retain query strings.
+export function collectDay(payload, prefixes, from, until) {
+  const accounts = payload?.data?.viewer?.accounts;
+  if (!Array.isArray(accounts) || accounts.length !== 1) throw new Error("Expected one analytics account");
+  const day = { from, until, sampleInterval: 1, sites: {} };
+  for (const prefix of prefixes) {
+    const site = { visits: 0, pageViews: 0 };
+    day.sites[prefix] = site;
+    const checks = [];
+    for (const [table, [key, metric]] of Object.entries(dimensions)) {
+      const rows = requireArray(accounts[0][table], table);
+      if (rows.length >= 5000) throw new Error("Daily analytics group limit reached");
+      const counts = new Map();
+      let visits = 0;
+      for (const row of rows) {
+        const path = row.dimensions.requestPath;
+        if (typeof path !== "string") throw new Error("Missing request path");
+        if (!path.startsWith(prefix)) continue;
+        const interval = row.avg?.sampleInterval;
+        if (!Number.isFinite(interval) || interval < 1) throw new Error("Missing sampling interval");
+        day.sampleInterval = Math.max(day.sampleInterval, interval);
+        const n = finiteCount(row.count, "page views");
+        const v = finiteCount(row.sum?.visits, "visits");
+        if (v > n) throw new Error("Visits exceed views");
+        visits += v;
+        if (table === "pages") {
+          site.pageViews += n;
+          site.visits += v;
+        }
+        let label = row.dimensions[key];
+        try {
+          if (table === "pages") {
+            label = cleanPath(path.split(/[?#]/u)[0], prefix);
+            if (label === prefix + "index.html") label = prefix;
+          } else if (table === "referrers") {
+            label = cleanHost(label);
+          } else {
+            label = cleanText(label, "country", 100);
+          }
+        } catch {
+          continue;
+        }
+        add(counts, label, metric === "pageViews" ? n : v);
       }
-    },
-    topPages: pages.rows.map(({ value, count }) => ({ path: value, pageViews: count })),
-    topCountries: countries.rows.map(({ value, count }) => ({ country: value, visits: count })),
-    topReferrers: referrers.rows.map(({ value, count }) => ({ host: value, visits: count })),
-    sampling: {
-      applied: sampleInterval > 1,
-      sampleInterval
+      checks.push(visits);
+      site[table] = [...counts];
     }
-  };
-
-  return validateSummary(summary);
+    site.consistent = checks.every(n => n === site.visits);
+  }
+  if (day.sampleInterval === 1 && Object.values(day.sites).some(site => !site.consistent)) {
+    throw new Error("Daily visit totals disagree across dimensions");
+  }
+  return day;
 }
 
-export function buildScopedSummary(payload, configuration, generatedAt = new Date()) {
-  const root = requireObject(payload, "GraphQL response");
-  const data = requireObject(root.data, "GraphQL response.data");
-  const viewer = requireObject(data.viewer, "GraphQL response.data.viewer");
-  const accounts = requireArray(viewer.accounts, "GraphQL response.data.viewer.accounts");
-  if (accounts.length !== 1) {
-    throw new TypeError("GraphQL response must contain exactly one account");
+export function summarize(days, prefix, env, now) {
+  const minimum = boundedInteger(env.MIN_PUBLIC_COUNT, 5, 5, 1000);
+  const limit = boundedInteger(env.TOP_LIMIT, 10, 1, 25);
+  const tables = { pages: new Map(), countries: new Map(), referrers: new Map() };
+  const totals = { last7Days: { visits: 0, pageViews: 0 }, last30Days: { visits: 0, pageViews: 0 } };
+  const midnight = Date.parse(now.toISOString().slice(0, 10));
+  const coverage = [];
+  for (const day of days) {
+    const start = Date.parse(day.from);
+    if (day.sampleInterval !== 1 || !(start >= midnight - 29 * 86400000 && start < Date.parse(day.until))
+        || Date.parse(day.until) > now.getTime()) throw new Error("Invalid observation window");
+    const prior = coverage.at(-1);
+    if (prior && prior.until > day.from) throw new Error("Overlapping daily records");
+    if (prior?.until === day.from) prior.until = day.until;
+    else coverage.push({ from: day.from, until: day.until });
+    const site = day.sites[prefix];
+    for (const metric of ["visits", "pageViews"]) {
+      const n = finiteCount(site[metric], metric);
+      totals.last30Days[metric] += n;
+      if (start >= midnight - 6 * 86400000) totals.last7Days[metric] += n;
+    }
+    for (const [key, table] of Object.entries(tables)) {
+      for (const [label, n] of site[key]) add(table, label, finiteCount(n, key));
+    }
   }
-
-  const account = requireObject(accounts[0], "GraphQL account");
-  const minimumCount = boundedInteger(configuration.minimumCount, 5, 2, 1000);
-  const limit = boundedInteger(configuration.limit, 10, 1, 25);
-  const pathPrefix = cleanText(configuration.pathPrefix, "site path prefix", 100);
-  const scope = { pathPrefix };
-  const last7Days = scopedTotal(account.pages7, {
-    ...scope,
-    label: "pages7"
-  });
-  const last30Days = scopedTotal(account.pages30, {
-    ...scope,
-    label: "pages30"
-  });
-  const pages = scopedTopRows(account.pages30, {
-    ...scope,
-    label: "pages30",
-    metric: "pageViews",
-    dimension: "requestPath",
-    minimumCount,
-    limit,
-    clean: (value) => cleanPath(value, pathPrefix)
-  });
-  const countries = scopedTopRows(account.countries30, {
-    ...scope,
-    label: "countries30",
-    metric: "visits",
-    dimension: "countryName",
-    minimumCount,
-    limit,
-    clean: (value) => cleanText(value, "country", 100)
-  });
-  const referrers = scopedTopRows(account.referrers30, {
-    ...scope,
-    label: "referrers30",
-    metric: "visits",
-    dimension: "refererHost",
-    minimumCount,
-    limit,
-    clean: cleanHost
-  });
-
-  const sampleInterval = Math.max(
-    last7Days.sampleInterval,
-    last30Days.sampleInterval,
-    pages.sampleInterval,
-    countries.sampleInterval,
-    referrers.sampleInterval
-  );
-
+  if (coverage.at(-1)?.until !== now.toISOString()) throw new Error("Missing current observations");
+  const top = (table, key, metric) => [...table]
+    .filter(([, n]) => n >= minimum)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .slice(0, limit)
+    .map(([label, n]) => ({ [key]: label, [metric]: n }));
+  const topPages = top(tables.pages, "path", "pageViews");
   return validateSummary({
-    schemaVersion: SCHEMA_VERSION,
-    generatedAt: generatedAt.toISOString(),
-    status: "current",
-    totals: {
-      last7Days: {
-        visits: last7Days.visits,
-        pageViews: last7Days.pageViews
-      },
-      last30Days: {
-        visits: last30Days.visits,
-        pageViews: last30Days.pageViews
-      }
-    },
-    topPages: pages.rows.map(({ value, count }) => ({ path: value, pageViews: count })),
-    topCountries: countries.rows.map(({ value, count }) => ({ country: value, visits: count })),
-    topReferrers: referrers.rows.map(({ value, count }) => ({ host: value, visits: count })),
-    sampling: {
-      applied: sampleInterval > 1,
-      sampleInterval
-    }
+    schemaVersion: SCHEMA_VERSION, generatedAt: now.toISOString(), status: "current",
+    totals, coverage, topPages,
+    otherPageViews: totals.last30Days.pageViews - topPages.reduce((n, row) => n + row.pageViews, 0),
+    topCountries: top(tables.countries, "country", "visits"),
+    topReferrers: top(tables.referrers, "host", "visits"),
+    sampling: { applied: false, sampleInterval: 1 }
   });
 }
 
@@ -385,6 +206,13 @@ export function validateSummary(value) {
   }
   if (typeof sampling.sampleInterval !== "number" || !Number.isFinite(sampling.sampleInterval) || sampling.sampleInterval < 1) {
     throw new TypeError("summary.sampling.sampleInterval must be at least one");
+  }
+  if (summary.coverage) {
+    finiteCount(summary.otherPageViews, "otherPageViews");
+    const shown = summary.topPages.reduce((n, row) => n + row.pageViews, 0);
+    if (shown + summary.otherPageViews !== totals.last30Days.pageViews) {
+      throw new Error("Page table does not reconcile");
+    }
   }
   return summary;
 }
