@@ -24,9 +24,18 @@ https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/package-reach
   windows. Replace recent dates on refresh to pick up late arrivals; never
   sum repeated snapshots. Earlier sampled estimates are kept separately as
   excluded totals, never used to name countries or referrers.
-- The two public windows use today (partial) and the preceding 6 or 29 UTC
+- Private `traffic:month:v1:YYYY-MM` records combine the daily observations
+  before suppression or ranking. Rebuild months that intersect the rolling
+  window, then rebuild once more when they close. Missing months can be
+  reconstructed from the daily keys. Keep both sets of keys indefinitely.
+- The public `totals.allTime` and `allTime` tables combine those months.
+  Never sum rolling snapshots or add the rolling window to the monthly totals.
+  Coverage begins at the first unsampled interval, not the installation date.
+  Missing intervals remain gaps. Monthly detail stays private.
+- The two rolling windows use today (partial) and the preceding 6 or 29 UTC
   dates. `coverage` gives the actual half-open intervals represented in the
-  longer window. Gaps are not zeroes. The initial recovery tries each date
+  30-day window; `allTime.coverage` describes the cumulative figures. Gaps are
+  not zeroes. The initial recovery tries each date
   back to tracking inception within the window and the still-retained part
   of the boundary date when a full day is sampled. For older excluded dates,
   try four six-hour intervals once, at most two dates per refresh. Only

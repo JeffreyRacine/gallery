@@ -151,6 +151,8 @@ test("backfill isolates sampled days, recovers the edge, and repeated refreshes 
   assert.deepEqual(g.totals.last7Days,{visits:70,pageViews:112});
   assert.deepEqual(g.totals.last30Days,{visits:80,pageViews:128});
   assert.equal(r.totals.last30Days.pageViews,640);
+  assert.deepEqual(g.allTime.coverage, g.coverage);
+  assert.deepEqual(g.totals.allTime, g.totals.last30Days);
   assert.equal(g.sampling.applied,false);
   assert.ok(!JSON.stringify([...env.GALLERY_ANALYTICS_CACHE.values]).includes("private=yes"));
   assert.deepEqual(await refreshTraffic(env,now,fetchDay),[g,r]);
@@ -206,7 +208,51 @@ test("window rollover preserves history and suppression is applied after summati
   assert.equal(result.totals.last30Days.pageViews, 480);
   assert.equal(result.totals.last7Days.pageViews, 112);
   assert.equal(result.otherPageViews, 90);
+  assert.deepEqual(result.totals.allTime, { visits: 320, pageViews: 512 });
+  assert.equal(result.allTime.otherPageViews, 96);
+  assert.equal(result.allTime.topPages[0].pageViews, 416);
+  assert.equal(result.allTime.coverage[0].from, "2026-11-21T00:00:00.000Z");
+  const november = JSON.parse(env.GALLERY_ANALYTICS_CACHE.values.get("traffic:month:v1:2026-11"));
+  assert.equal(november.sites["/gallery/"].pageViews, 160);
+  assert.equal(november.sites["/research/"].pageViews, 800);
+  assert.throws(() => validateSummary({ ...result, allTime: { ...result.allTime, otherPageViews: 0 } }), /reconcile/);
   assert.ok(env.GALLERY_ANALYTICS_CACHE.values.has("traffic:day:v1:2026-11-21"));
+});
+
+test("rank and suppress independently for recent and cumulative traffic", async () => {
+  const env = environment();
+  await refreshTraffic(env, generatedAt, async () => Response.json(payload()));
+  const now = new Date("2027-01-15T12:00Z");
+  const [g] = await refreshTraffic(env, now, async (_, options) => {
+    const data = payload();
+    if (!JSON.parse(options.body).variables.since.startsWith("2027-01-15")) {
+      data.data.viewer.accounts[0] = { pages: [], countries: [], referrers: [] };
+    }
+    return Response.json(data);
+  });
+  assert.equal(g.otherPageViews, 3);
+  assert.equal(g.topPages.length, 1);
+  assert.equal(g.allTime.otherPageViews, 0);
+  assert.deepEqual(g.allTime.topPages[1], { path: "/gallery/small.html", pageViews: 6 });
+  assert.equal(g.totals.allTime.pageViews, 32);
+});
+
+test("closed months survive rollover, gaps and cache reconstruction without double counting", async () => {
+  const env = environment();
+  const read = async () => Response.json(payload());
+  await refreshTraffic(env, generatedAt, read);
+  const now = new Date("2027-01-15T12:00Z");
+  // A cold start fills the rolling window over several bounded refreshes.
+  await refreshTraffic(env, now, read);
+  await refreshTraffic(env, now, read);
+  const [g, r] = await refreshTraffic(env, now, read);
+  assert.equal(g.allTime.coverage.length, 2);
+  assert.equal(g.totals.allTime.pageViews, g.totals.last30Days.pageViews + 16);
+  assert.equal(r.totals.allTime.visits, r.totals.last30Days.visits + 40);
+  assert.equal(g.allTime.topPages[1].pageViews, g.topPages[1].pageViews + 3);
+  assert.deepEqual(await refreshTraffic(env, now, read), [g, r]);
+  env.GALLERY_ANALYTICS_CACHE.values.delete("traffic:month:v1:2026-11");
+  assert.deepEqual(await refreshTraffic(env, now, read), [g, r]);
 });
 
 test("empty, malformed, inconsistent and truncated responses", () => {

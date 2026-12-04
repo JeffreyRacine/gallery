@@ -1,4 +1,4 @@
-import { collectDay, summarize, validateSummary } from "./schema.js";
+import { aggregate, collectDay, summarize, validateSummary } from "./schema.js";
 import { validatePackageReach } from "./package-reach-schema.js";
 
 const GRAPHQL_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
@@ -221,6 +221,49 @@ const FIRST = Date.parse("2026-11-21");
 const iso = ms => new Date(ms).toISOString();
 const dayKey = ms => "traffic:day:v1:" + iso(ms).slice(0, 10);
 
+const observed = record => record?.observed ? [record.observed] : (record?.segments || []);
+
+// Rebuild months touched by the rolling window, including their earlier days.
+// Older months are immutable and can be reconstructed from the daily records.
+async function monthlyHistory(kv, records, prefixes, now) {
+  const firstRecent = Math.min(...records.keys());
+  const months = [];
+  for (let t = FIRST; t <= now.getTime();) {
+    const date = new Date(t);
+    const end = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+    months.push({ start: t, end, key: "traffic:month:v1:" + iso(t).slice(0, 7) });
+    t = end;
+  }
+  const history = [];
+  // Workers KV accepts at most 100 keys per bulk read.
+  for (let i = 0; i < months.length; i += 100) {
+    const batch = months.slice(i, i + 100);
+    const stored = await kv.get(batch.map(m => m.key), "json");
+    for (const { start, end, key } of batch) {
+      const previous = stored.get(key);
+      if (end <= firstRecent && previous?.closed) {
+        history.push(previous);
+        continue;
+      }
+      const days = [];
+      for (let t = start; t < end && t <= now.getTime(); t += DAY) days.push(t);
+      const missing = days.filter(t => !records.has(t)).map(dayKey);
+      const older = missing.length ? await kv.get(missing, "json") : null;
+      const parts = days.flatMap(t => observed(records.has(t) ? records.get(t) : older.get(dayKey(t))));
+      const month = { closed: end <= firstRecent, sampleInterval: 1, coverage: [], sites: {} };
+      for (const prefix of prefixes) {
+        const { coverage, site } = aggregate(parts, prefix, now);
+        month.coverage = coverage;
+        month.sites[prefix] = site;
+      }
+      const encoded = JSON.stringify(month);
+      if (encoded !== JSON.stringify(previous)) await kv.put(key, encoded);
+      history.push(month);
+    }
+  }
+  return history;
+}
+
 // One private record per UTC date. Re-read recent days for late arrivals,
 // replacing (never adding to) that date. Keep estimates out of public totals.
 export async function refreshTraffic(env, now = new Date(), fetchImplementation = fetch) {
@@ -285,7 +328,7 @@ export async function refreshTraffic(env, now = new Date(), fetchImplementation 
   // Outside retention, an empty result does not establish zero traffic.
   // Use only disjoint, nonempty, unsampled intervals and never mix them
   // with a daily estimate. Leave room for the two public KV writes.
-  let budget = Math.min(2, Math.floor((44 - 2 * attempts) / 5));
+  let budget = Math.min(2, Math.floor((38 - 2 * attempts) / 5));
   for (const t of dates) {
     const record = records.get(t);
     if (!budget || t >= edge || !record?.excluded || record.observed || record.segments) continue;
@@ -302,11 +345,9 @@ export async function refreshTraffic(env, now = new Date(), fetchImplementation 
     await kv.put(dayKey(t), JSON.stringify(updated));
     records.set(t, updated);
   }
-  const days = dates.reverse().flatMap(t => {
-    const record = records.get(t);
-    return record?.observed ? [record.observed] : (record?.segments || []);
-  });
-  const summaries = prefixes.map(prefix => summarize(days, prefix, env, now));
+  const days = dates.reverse().flatMap(t => observed(records.get(t)));
+  const months = await monthlyHistory(kv, records, prefixes, now);
+  const summaries = prefixes.map(prefix => summarize(days, prefix, env, now, months));
   await kv.put(SNAPSHOT_KEY, JSON.stringify(summaries[0]));
   await kv.put(RESEARCH_SNAPSHOT_KEY, JSON.stringify(summaries[1]));
   return summaries;

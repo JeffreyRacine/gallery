@@ -126,44 +126,63 @@ export function collectDay(payload, prefixes, from, until) {
   return day;
 }
 
-export function summarize(days, prefix, env, now) {
-  const minimum = boundedInteger(env.MIN_PUBLIC_COUNT, 5, 5, 1000);
-  const limit = boundedInteger(env.TOP_LIMIT, 25, 1, 25);
-  const tables = { pages: new Map(), countries: new Map(), referrers: new Map() };
-  const totals = { last7Days: { visits: 0, pageViews: 0 }, last30Days: { visits: 0, pageViews: 0 } };
-  const midnight = Date.parse(now.toISOString().slice(0, 10));
+// Combine disjoint observations or private monthly aggregates before ranking.
+export function aggregate(parts, prefix, now) {
   const coverage = [];
-  for (const day of days) {
-    const start = Date.parse(day.from);
-    if (day.sampleInterval !== 1 || !(start >= midnight - 29 * 86400000 && start < Date.parse(day.until))
-        || Date.parse(day.until) > now.getTime()) throw new Error("Invalid observation window");
-    const prior = coverage.at(-1);
-    if (prior && prior.until > day.from) throw new Error("Overlapping daily records");
-    if (prior?.until === day.from) prior.until = day.until;
-    else coverage.push({ from: day.from, until: day.until });
-    const site = day.sites[prefix];
-    for (const metric of ["visits", "pageViews"]) {
-      const n = finiteCount(site[metric], metric);
-      totals.last30Days[metric] += n;
-      if (start >= midnight - 6 * 86400000) totals.last7Days[metric] += n;
+  const totals = { visits: 0, pageViews: 0 };
+  const tables = { pages: new Map(), countries: new Map(), referrers: new Map() };
+  for (const part of parts) {
+    if (part.sampleInterval !== 1) throw new Error("Sampled observations");
+    for (const { from, until } of part.coverage ?? [part]) {
+      if (!(Date.parse(from) < Date.parse(until) && Date.parse(until) <= now.getTime())) {
+        throw new Error("Invalid observation window");
+      }
+      const prior = coverage.at(-1);
+      if (prior && prior.until > from) throw new Error("Overlapping daily records");
+      if (prior?.until === from) prior.until = until;
+      else coverage.push({ from, until });
     }
+    const site = part.sites[prefix];
+    for (const key of Object.keys(totals)) totals[key] += finiteCount(site[key], key);
     for (const [key, table] of Object.entries(tables)) {
       for (const [label, n] of site[key]) add(table, label, finiteCount(n, key));
     }
   }
-  if (coverage.at(-1)?.until !== now.toISOString()) throw new Error("Missing current observations");
+  return { coverage, site: { ...totals, ...Object.fromEntries(
+    Object.entries(tables).map(([key, table]) => [key, [...table]])
+  ) } };
+}
+
+function ranked({ coverage, site }, env) {
+  const minimum = boundedInteger(env.MIN_PUBLIC_COUNT, 5, 5, 1000);
+  const limit = boundedInteger(env.TOP_LIMIT, 25, 1, 25);
   const top = (table, key, metric) => [...table]
     .filter(([, n]) => n >= minimum)
     .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
     .slice(0, limit)
     .map(([label, n]) => ({ [key]: label, [metric]: n }));
-  const topPages = top(tables.pages, "path", "pageViews");
+  const topPages = top(site.pages, "path", "pageViews");
+  return {
+    coverage, topPages,
+    otherPageViews: site.pageViews - topPages.reduce((n, row) => n + row.pageViews, 0),
+    topCountries: top(site.countries, "country", "visits"),
+    topReferrers: top(site.referrers, "host", "visits")
+  };
+}
+
+export function summarize(days, prefix, env, now, months = days) {
+  const midnight = Date.parse(now.toISOString().slice(0, 10));
+  const recent = n => days.filter(day => Date.parse(day.from) >= midnight - (n - 1) * 86400000);
+  const week = aggregate(recent(7), prefix, now);
+  const month = aggregate(recent(30), prefix, now);
+  const history = aggregate(months, prefix, now);
+  const counts = ({ site }) => ({ visits: site.visits, pageViews: site.pageViews });
+  if (month.coverage.at(-1)?.until !== now.toISOString()) throw new Error("Missing current observations");
   return validateSummary({
     schemaVersion: SCHEMA_VERSION, generatedAt: now.toISOString(), status: "current",
-    totals, coverage, topPages,
-    otherPageViews: totals.last30Days.pageViews - topPages.reduce((n, row) => n + row.pageViews, 0),
-    topCountries: top(tables.countries, "country", "visits"),
-    topReferrers: top(tables.referrers, "host", "visits"),
+    totals: { last7Days: counts(week), last30Days: counts(month), allTime: counts(history) },
+    ...ranked(month, env),
+    allTime: ranked(history, env),
     sampling: { applied: false, sampleInterval: 1 }
   });
 }
@@ -212,6 +231,20 @@ export function validateSummary(value) {
     const shown = summary.topPages.reduce((n, row) => n + row.pageViews, 0);
     if (shown + summary.otherPageViews !== totals.last30Days.pageViews) {
       throw new Error("Page table does not reconcile");
+    }
+  }
+  if (summary.allTime || totals.allTime) {
+    validateMetricPair(totals.allTime, "totals.allTime");
+    const history = requireObject(summary.allTime, "allTime");
+    validateRows(history.topPages, "allTime.topPages", "path", "pageViews");
+    validateRows(history.topCountries, "allTime.topCountries", "country", "visits");
+    validateRows(history.topReferrers, "allTime.topReferrers", "host", "visits");
+    const other = finiteCount(history.otherPageViews, "allTime.otherPageViews");
+    if (history.topPages.reduce((n, row) => n + row.pageViews, other) !== totals.allTime.pageViews
+        || totals.allTime.pageViews < totals.last30Days.pageViews
+        || totals.allTime.visits < totals.last30Days.visits
+        || history.coverage.at(-1)?.until !== summary.generatedAt) {
+      throw new Error("Historical totals or coverage do not reconcile");
     }
   }
   return summary;
