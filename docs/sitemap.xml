@@ -14,7 +14,7 @@
   </url>
   <url>
     <loc>https://jeffreyracine.github.io/gallery/regression.html</loc>
-    <lastmod>2026-11-24T19:16:19.343Z</lastmod>
+    <lastmod>2026-12-09T22:44:32.078Z</lastmod>
   </url>
   <url>
     <loc>https://jeffreyracine.github.io/gallery/primer.html</loc>
@@ -58,7 +58,7 @@
   </url>
   <url>
     <loc>https://jeffreyracine.github.io/gallery/code_catalog.html</loc>
-    <lastmod>2026-11-24T19:16:23.597Z</lastmod>
+    <lastmod>2026-12-09T22:44:32.054Z</lastmod>
   </url>
   <url>
     <loc>https://jeffreyracine.github.io/gallery/causal_inference.html</loc>
@@ -139,5 +139,9 @@
   <url>
     <loc>https://jeffreyracine.github.io/gallery/spline_search_and_tuning.html</loc>
     <lastmod>2026-11-24T19:16:19.344Z</lastmod>
+  </url>
+  <url>
+    <loc>https://jeffreyracine.github.io/gallery/dynamic_panel.html</loc>
+    <lastmod>2026-12-09T22:44:20.385Z</lastmod>
   </url>
 </urlset>

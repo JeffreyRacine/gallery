@@ -80,6 +80,8 @@ summary(fit)
 
 For a fuller multivariate workflow, see
 [Multivariate Regression and Prediction](multivariate_regression.qmd).
+For a panel application, [Dynamic Panel Forecasting](dynamic_panel.qmd) uses
+lagged sales, price, and store to forecast weekly sales.
 
 ## Causal inference examples
 

@@ -1,0 +1,132 @@
+---
+title: "Forecasting with a Dynamic Panel"
+description: "Compare local-linear and parametric forecasts of weekly Tropicana sales at 83 supermarkets."
+format:
+  html:
+    html-math-method: mathml
+execute:
+  message: false
+---
+
+```{r panel-fit}
+#| include: false
+panel_script <- "www/np_npRmpi/dynamic_panel/panel_forecasts.R"
+source(panel_script, local = TRUE, chdir = TRUE)
+```
+
+How well do last week's sales and this week's price predict sales at a given
+store? This example compares local-linear regression in `np` with four
+parametric benchmarks using weekly scanner data from 83 supermarkets.
+
+[Download the complete R script](www/np_npRmpi/dynamic_panel/panel_forecasts.R).
+
+## The application and target
+
+Let $y_{it}$ denote log weekly sales of Tropicana Premium (64 oz) and $x_{it}$
+its log price at store $i$ in week $t$ in the scanner data of
+[Montgomery (1997)](https://doi.org/10.1287/mksc.16.4.315).
+The target is the conditional mean of log sales given last week's sales,
+this week's price, and the store:
+
+$$
+y_{it}=m(y_{i,t-1},x_{it},i)+u_{it}.
+$$
+
+## Estimating the sales response
+
+With $i$ an unordered factor, local-linear regression in `npreg()` lets the entire
+sales response vary by store. Cross-validation selects how much to smooth across
+stores as well as over lagged sales and price.
+
+The **linear model with store-specific coefficients** allows both the intercept
+and the slopes to vary by store:
+
+$$
+y_{it}=\alpha_i+\rho_i y_{i,t-1}+\beta_i x_{it}+u_{it}.
+$$
+
+Equation-by-equation OLS fits each store separately.
+[Zellner's (1962)](https://doi.org/10.1080/01621459.1962.10480664) seemingly
+unrelated regressions (SUR) estimator fits the equations jointly, here using
+a covariance estimate that shrinks same-week
+error correlations across stores toward zero.
+
+**Arellano–Bond** uses common slopes. First differences remove the store intercepts
+([Arellano and Bond, 1991](https://doi.org/10.2307/2297968)):
+
+$$
+\begin{aligned}
+y_{it}        &= \alpha_i+\rho y_{i,t-1}+\beta x_{it}+u_{it},\\
+\Delta y_{it} &= \rho\,\Delta y_{i,t-1}+\beta\,\Delta x_{it}+\Delta u_{it}.
+\end{aligned}
+$$
+
+Both fits use $y_{i,t-2}$ and $y_{i,t-3}$ as instruments for $\Delta y_{i,t-1}$.
+For $\Delta x_{it}$, the **instrumented-price** fit uses $x_{i,t-2}$ and $x_{i,t-3}$;
+the **exogenous-price** fit treats price as strictly exogenous and uses $\Delta x_{it}$ itself.
+
+For an indexed panel series, `lag(y, 1)` looks up the previous calendar week
+at the same store. A missing week gives `NA`; no sales are imputed. For a
+single store with weekly `ts` series padded with `NA` for missing weeks,
+the corresponding fit is `npreg(y ~ lag(y, -1) + x, regtype = "ll")`.
+
+## Forecast comparison
+
+Fit each model through a given week, forecast the next week's sales, then use
+that forecast as the lag for the following week. All five methods receive the
+same realized price path. The four columns below are **evaluation windows, not
+fixed forecast leads**: for example, the four-week window pools forecasts made
+at weeks 156 through 159, each ending at week 160.
+
+::: {.gallery-scroll-table .table-responsive}
+
+```{r panel-scores}
+#| echo: false
+paired <- merge(forecasts[c(keys, "LL")], saved[c(keys, "LL")],
+                by = keys, suffixes = c("", ".saved"))
+stopifnot(nrow(paired) == 8861L, !anyDuplicated(paired[keys]),
+          max(abs(paired$LL - paired$LL.saved)) < 1e-7,
+          identical(unique(scores$n), c(748L, 2609L, 5473L, 8861L)))
+labels <- c("Local linear", "Equation-by-equation OLS", "SUR (covariance shrinkage)",
+            "Arellano-Bond<br>(instrumented price)", "Arellano-Bond<br>(exogenous price)")
+tab <- data.frame("Forecasting method" = labels, check.names = FALSE)
+mark <- function(v) {
+  s <- sprintf("%.5f", v)
+  ifelse(v == min(v), paste0("**", s, "**"), s)
+}
+for (w in unique(scores$window)) {
+  sc <- scores[scores$window == w, ]
+  tab[[paste(w, "weeks")]] <- paste(mark(sc$RMSE), mark(sc$MAE), sep = " / ")
+}
+knitr::kable(tab, format = "pipe", align = c("l", rep("r", 4)),
+             caption = "RMSE / MAE in log sales. Bold indicates the lowest loss in each window.")
+```
+:::
+
+Local-linear regression had lower RMSE and MAE than all four benchmarks in
+each window. In the twelve-week window its RMSE was 4.1% lower than that of
+the best benchmark, Arellano-Bond with instrumented price. At the **one-week
+lead**, however, that benchmark had the lowest RMSE and MAE.
+
+## Reproduce and inspect the results
+
+Place the [sales data](www/np_npRmpi/dynamic_panel/tropicana_store_weeks.csv.gz),
+[bandwidths](www/np_npRmpi/dynamic_panel/tropicana_bandwidths.csv), and [benchmark forecasts](www/np_npRmpi/dynamic_panel/forecasts.csv.gz)
+beside the script. From that directory, run `source("panel_forecasts.R")` to
+refit the local-linear regressions and print the scores for all five methods.
+
+::: {.callout-note collapse="true"}
+## Complete example code
+
+```{r panel-source}
+#| echo: false
+#| results: asis
+cat("```r\n", paste(readLines(panel_script), collapse = "\n"), "\n```\n", sep = "")
+```
+:::
+
+## Reference and scope
+
+The store-week observations come from
+[`bayesm::orangeJuice`](https://search.r-project.org/CRAN/refmans/bayesm/html/orangeJuice.html).
+The forecasts condition on realized prices; they do not estimate a causal price effect.

@@ -290,7 +290,7 @@
     "href": "regression.html#script-library",
     "title": "Worked Examples",
     "section": "Script library",
-    "text": "Script library\n\nSimple univariate local constant and local linear regression: regression_intro_a.R\nDerivative estimation: regression_intro_b.R\nPlotting fitted objects and intervals: regression_intro_c.R\nMultivariate regression: regression_multivar_a.R\n\nFor a fuller multivariate workflow, see Multivariate Regression and Prediction.",
+    "text": "Script library\n\nSimple univariate local constant and local linear regression: regression_intro_a.R\nDerivative estimation: regression_intro_b.R\nPlotting fitted objects and intervals: regression_intro_c.R\nMultivariate regression: regression_multivar_a.R\n\nFor a fuller multivariate workflow, see Multivariate Regression and Prediction. For a panel application, Dynamic Panel Forecasting uses lagged sales, price, and store to forecast weekly sales.",
     "crumbs": [
       "Examples",
       "Worked Examples"
@@ -1291,7 +1291,7 @@
     "href": "code_catalog.html#np-kernel-methods-in-serial",
     "title": "Code Catalog",
     "section": "np: kernel methods in serial",
-    "text": "np: kernel methods in serial\n\n\n\nScript\nMain topic\nFunctions/features\nStart reading here\n\n\n\n\nnp_regression_quickstart.R\nMinimal kernel-regression workflow\nnpregbw, npreg\nKernel Primer\n\n\nnp_regression_nomad_quickstart.R\nMinimal LP automatic-search workflow\nnpreg, nomad = \"auto\"\nKernel Primer\n\n\nnp_density_quickstart.R\nMinimal density-estimation workflow\nnpudensbw, npudens\nDensity, Distribution, Quantiles\n\n\nnp_density_bounds_quickstart.R\nKnown and unknown density support bounds\nnpudensbw, npudens, npcdensbw, npcdens\nChoosing support bounds\n\n\nnp_distribution_quickstart.R\nMinimal distribution-estimation workflow\nnpudistbw, npudist\nDensity, Distribution, Quantiles\n\n\nnp_conditional_density_quickstart.R\nMinimal conditional-density workflow\nnpcdensbw, npcdens\nDensity, Distribution, Quantiles\n\n\nnp_conditional_distribution_quickstart.R\nMinimal conditional-distribution workflow\nnpcdistbw, npcdist\nDensity, Distribution, Quantiles\n\n\nnp_quantile_quickstart.R\nMinimal quantile-regression workflow\nnpcdistbw, npqreg\nDensity, Distribution, Quantiles\n\n\nnp_lsqreg_quickstart.R\nMinimal location-scale quantile workflow\nnplsqregbw, nplsqreg\nDensity, Distribution, Quantiles\n\n\nnp_copula_quickstart.R\nMinimal copula-estimation workflow\nnpudistbw, npcopula\nDensity, Distribution, Quantiles\n\n\nnp_classification_quickstart.R\nMinimal classification / conditional-mode workflow\nnpconmode\nClassification and Modes\n\n\nnp_plotting_quickstart.R\nMinimal plotting and interval workflow\nnpreg, plot, predict\nPlotting and Intervals\n\n\nnp_entropy_quickstart.R\nMinimal entropy/testing workflow\nnpunitest\nEntropy and Testing\n\n\nnp_semiparametric_quickstart.R\nMinimal semiparametric workflow\nnpplreg\nSemiparametric Models\n\n\nnp_instrumental_regression_quickstart.R\nMinimal instrumental-regression workflow\nnpregiv\nKernel Methods\n\n\nnp_significance_quickstart.R\nMinimal significance-testing workflow\nnpreg, npsigtest\nSignificance and Specification\n\n\nnp_specification_quickstart.R\nMinimal model-specification workflow\nlm, npcmstest\nSignificance and Specification\n\n\n\n\nAdditional serial scripts\n\n\n\nScript\nMain topic\nFunctions/features\nStart reading here\n\n\n\n\nregression_intro_a.R\nUnivariate regression and plotting\nnpreg, local constant, local linear\nKernel Primer\n\n\nregression_intro_b.R\nDerivative estimation\nnpreg, derivative output\nPlotting and Intervals\n\n\nregression_intro_c.R\nPlotting fitted objects and intervals\nplot(), asymptotic and bootstrap error handling\nPlotting and Intervals\n\n\nregression_multivar_a.R\nMultivariate regression\nmixed predictors, multivariate fit\nMultivariate Regression and Prediction\n\n\nsharp_rd_inference.R\nSharp regression discontinuity\nnpreg, RD bandwidths, bias-corrected inference\nCausal Inference\n\n\ncholesterol_simultaneous.R\nRandomized treatment effects\nnpreg, simultaneous grid bands, joint test\nCausal Inference\n\n\nnp_crossfit_cate.R\nDoubly robust treatment effects\nnpreg, lasso nuisances, cross-fitting, multiplier bands\nDoubly Robust Treatment Effects\n\n\nnp_composition_did.R\nDifference-in-differences with changing composition\nnpconmode, npreg, fresh nuisance estimation, clustered ATT inference\nDifference-in-Differences",
+    "text": "np: kernel methods in serial\n\n\n\nScript\nMain topic\nFunctions/features\nStart reading here\n\n\n\n\nnp_regression_quickstart.R\nMinimal kernel-regression workflow\nnpregbw, npreg\nKernel Primer\n\n\nnp_regression_nomad_quickstart.R\nMinimal LP automatic-search workflow\nnpreg, nomad = \"auto\"\nKernel Primer\n\n\nnp_density_quickstart.R\nMinimal density-estimation workflow\nnpudensbw, npudens\nDensity, Distribution, Quantiles\n\n\nnp_density_bounds_quickstart.R\nKnown and unknown density support bounds\nnpudensbw, npudens, npcdensbw, npcdens\nChoosing support bounds\n\n\nnp_distribution_quickstart.R\nMinimal distribution-estimation workflow\nnpudistbw, npudist\nDensity, Distribution, Quantiles\n\n\nnp_conditional_density_quickstart.R\nMinimal conditional-density workflow\nnpcdensbw, npcdens\nDensity, Distribution, Quantiles\n\n\nnp_conditional_distribution_quickstart.R\nMinimal conditional-distribution workflow\nnpcdistbw, npcdist\nDensity, Distribution, Quantiles\n\n\nnp_quantile_quickstart.R\nMinimal quantile-regression workflow\nnpcdistbw, npqreg\nDensity, Distribution, Quantiles\n\n\nnp_lsqreg_quickstart.R\nMinimal location-scale quantile workflow\nnplsqregbw, nplsqreg\nDensity, Distribution, Quantiles\n\n\nnp_copula_quickstart.R\nMinimal copula-estimation workflow\nnpudistbw, npcopula\nDensity, Distribution, Quantiles\n\n\nnp_classification_quickstart.R\nMinimal classification / conditional-mode workflow\nnpconmode\nClassification and Modes\n\n\nnp_plotting_quickstart.R\nMinimal plotting and interval workflow\nnpreg, plot, predict\nPlotting and Intervals\n\n\nnp_entropy_quickstart.R\nMinimal entropy/testing workflow\nnpunitest\nEntropy and Testing\n\n\nnp_semiparametric_quickstart.R\nMinimal semiparametric workflow\nnpplreg\nSemiparametric Models\n\n\nnp_instrumental_regression_quickstart.R\nMinimal instrumental-regression workflow\nnpregiv\nKernel Methods\n\n\nnp_significance_quickstart.R\nMinimal significance-testing workflow\nnpreg, npsigtest\nSignificance and Specification\n\n\nnp_specification_quickstart.R\nMinimal model-specification workflow\nlm, npcmstest\nSignificance and Specification\n\n\n\n\nAdditional serial scripts\n\n\n\nScript\nMain topic\nFunctions/features\nStart reading here\n\n\n\n\nregression_intro_a.R\nUnivariate regression and plotting\nnpreg, local constant, local linear\nKernel Primer\n\n\nregression_intro_b.R\nDerivative estimation\nnpreg, derivative output\nPlotting and Intervals\n\n\nregression_intro_c.R\nPlotting fitted objects and intervals\nplot(), asymptotic and bootstrap error handling\nPlotting and Intervals\n\n\nregression_multivar_a.R\nMultivariate regression\nmixed predictors, multivariate fit\nMultivariate Regression and Prediction\n\n\nsharp_rd_inference.R\nSharp regression discontinuity\nnpreg, RD bandwidths, bias-corrected inference\nCausal Inference\n\n\ncholesterol_simultaneous.R\nRandomized treatment effects\nnpreg, simultaneous grid bands, joint test\nCausal Inference\n\n\nnp_crossfit_cate.R\nDoubly robust treatment effects\nnpreg, lasso nuisances, cross-fitting, multiplier bands\nDoubly Robust Treatment Effects\n\n\nnp_composition_did.R\nDifference-in-differences with changing composition\nnpconmode, npreg, fresh nuisance estimation, clustered ATT inference\nDifference-in-Differences\n\n\npanel_forecasts.R\nForecasting weekly supermarket sales\nnpreg, indexed panel lags, recursive forecasts\nDynamic Panel Forecasting",
     "crumbs": [
       "Examples",
       "Code Catalog"
@@ -3594,6 +3594,72 @@
     "crumbs": [
       "Methods",
       "Spline Search and Tuning"
+    ]
+  },
+  {
+    "objectID": "dynamic_panel.html",
+    "href": "dynamic_panel.html",
+    "title": "Forecasting with a Dynamic Panel",
+    "section": "",
+    "text": "How well do last week’s sales and this week’s price predict sales at a given store? This example compares local-linear regression in np with four parametric benchmarks using weekly scanner data from 83 supermarkets.\nDownload the complete R script.",
+    "crumbs": [
+      "Examples",
+      "Dynamic Panel Forecasting"
+    ]
+  },
+  {
+    "objectID": "dynamic_panel.html#the-application-and-target",
+    "href": "dynamic_panel.html#the-application-and-target",
+    "title": "Forecasting with a Dynamic Panel",
+    "section": "The application and target",
+    "text": "The application and target\nLet yity_{it} denote log weekly sales of Tropicana Premium (64 oz) and xitx_{it} its log price at store ii in week tt in the scanner data of Montgomery (1997). The target is the conditional mean of log sales given last week’s sales, this week’s price, and the store:\nyit=m(yi,t−1,xit,i)+uit.\ny_{it}=m(y_{i,t-1},x_{it},i)+u_{it}.",
+    "crumbs": [
+      "Examples",
+      "Dynamic Panel Forecasting"
+    ]
+  },
+  {
+    "objectID": "dynamic_panel.html#estimating-the-sales-response",
+    "href": "dynamic_panel.html#estimating-the-sales-response",
+    "title": "Forecasting with a Dynamic Panel",
+    "section": "Estimating the sales response",
+    "text": "Estimating the sales response\nWith ii an unordered factor, local-linear regression in npreg() lets the entire sales response vary by store. Cross-validation selects how much to smooth across stores as well as over lagged sales and price.\nThe linear model with store-specific coefficients allows both the intercept and the slopes to vary by store:\nyit=αi+ρiyi,t−1+βixit+uit.\ny_{it}=\\alpha_i+\\rho_i y_{i,t-1}+\\beta_i x_{it}+u_{it}.\n\nEquation-by-equation OLS fits each store separately. Zellner’s (1962) seemingly unrelated regressions (SUR) estimator fits the equations jointly, here using a covariance estimate that shrinks same-week error correlations across stores toward zero.\nArellano–Bond uses common slopes. First differences remove the store intercepts (Arellano and Bond, 1991):\nyit=αi+ρyi,t−1+βxit+uit,Δyit=ρΔyi,t−1+βΔxit+Δuit.\n\\begin{aligned}\ny_{it}        &= \\alpha_i+\\rho y_{i,t-1}+\\beta x_{it}+u_{it},\\\\\n\\Delta y_{it} &= \\rho\\,\\Delta y_{i,t-1}+\\beta\\,\\Delta x_{it}+\\Delta u_{it}.\n\\end{aligned}\n\nBoth fits use yi,t−2y_{i,t-2} and yi,t−3y_{i,t-3} as instruments for Δyi,t−1\\Delta y_{i,t-1}. For Δxit\\Delta x_{it}, the instrumented-price fit uses xi,t−2x_{i,t-2} and xi,t−3x_{i,t-3}; the exogenous-price fit treats price as strictly exogenous and uses Δxit\\Delta x_{it} itself.\nFor an indexed panel series, lag(y, 1) looks up the previous calendar week at the same store. A missing week gives NA; no sales are imputed. For a single store with weekly ts series padded with NA for missing weeks, the corresponding fit is npreg(y ~ lag(y, -1) + x, regtype = \"ll\").",
+    "crumbs": [
+      "Examples",
+      "Dynamic Panel Forecasting"
+    ]
+  },
+  {
+    "objectID": "dynamic_panel.html#forecast-comparison",
+    "href": "dynamic_panel.html#forecast-comparison",
+    "title": "Forecasting with a Dynamic Panel",
+    "section": "Forecast comparison",
+    "text": "Forecast comparison\nFit each model through a given week, forecast the next week’s sales, then use that forecast as the lag for the following week. All five methods receive the same realized price path. The four columns below are evaluation windows, not fixed forecast leads: for example, the four-week window pools forecasts made at weeks 156 through 159, each ending at week 160.\n\n\n\n\nRMSE / MAE in log sales. Bold indicates the lowest loss in each window.\n\n\n\n\n\n\n\n\n\nForecasting method\n4 weeks\n8 weeks\n12 weeks\n16 weeks\n\n\n\n\nLocal linear\n0.33246 / 0.26499\n0.34343 / 0.27416\n0.33984 / 0.26915\n0.35170 / 0.27457\n\n\nEquation-by-equation OLS\n0.34887 / 0.27911\n0.35596 / 0.28538\n0.36482 / 0.29221\n0.37308 / 0.29689\n\n\nSUR (covariance shrinkage)\n0.36726 / 0.29859\n0.37405 / 0.30282\n0.37976 / 0.30644\n0.39009 / 0.31307\n\n\nArellano-Bond(instrumented price)\n0.34566 / 0.27572\n0.34658 / 0.27714\n0.35450 / 0.28301\n0.35674 / 0.28245\n\n\nArellano-Bond(exogenous price)\n0.34911 / 0.27940\n0.35683 / 0.28592\n0.36873 / 0.29568\n0.37859 / 0.30109\n\n\n\n\n\n\nLocal-linear regression had lower RMSE and MAE than all four benchmarks in each window. In the twelve-week window its RMSE was 4.1% lower than that of the best benchmark, Arellano-Bond with instrumented price. At the one-week lead, however, that benchmark had the lowest RMSE and MAE.",
+    "crumbs": [
+      "Examples",
+      "Dynamic Panel Forecasting"
+    ]
+  },
+  {
+    "objectID": "dynamic_panel.html#reproduce-and-inspect-the-results",
+    "href": "dynamic_panel.html#reproduce-and-inspect-the-results",
+    "title": "Forecasting with a Dynamic Panel",
+    "section": "Reproduce and inspect the results",
+    "text": "Reproduce and inspect the results\nPlace the sales data, bandwidths, and benchmark forecasts beside the script. From that directory, run source(\"panel_forecasts.R\") to refit the local-linear regressions and print the scores for all five methods.\n\n\n\n\n\n\nNoteComplete example code\n\n\n\n\n\n## Forecast weekly Tropicana sales with np and compare four parametric benchmarks.\n## Run source(\"panel_forecasts.R\") beside the three data files; requires np and plm.\n\n## Use log sales and log price, treating store as an unordered factor.\nd &lt;- read.csv(\"tropicana_store_weeks.csv.gz\")\npanel &lt;- data.frame(i = factor(d$store), week = d$week,\n                    y = d$logmove, x = log(d$price1))\npanel &lt;- panel[order(panel$i, panel$week), ]\n\n## Match lags by store and calendar week; a missing week gives NA.\np &lt;- plm::pdata.frame(panel, index = c(\"i\", \"week\"))\npanel$y1 &lt;- as.numeric(lag(p$y, 1L))\npanel$y2 &lt;- as.numeric(lag(p$y, 2L))\n\n## Omit h to select bandwidths, e.g. forecast_panel(159) for the last origin.\nforecast_panel &lt;- function(origin, h = NULL) {\n  ## Match the benchmark sample; only the first sales lag enters the regression.\n  train &lt;- subset(panel, week &lt;= origin & complete.cases(y, y1, y2, x))\n  if (is.null(h)) {\n    set.seed(20261208)\n    fit &lt;- np::npreg(y ~ y1 + x + i, data = train, regtype = \"ll\")\n  } else {\n    fit &lt;- np::npreg(y ~ y1 + x + i, data = train, regtype = \"ll\",\n                     bws = h, bandwidth.compute = FALSE)\n  }\n\n  ## Start each store's forecast with observed sales at the forecast origin.\n  seed &lt;- subset(panel, week == origin & complete.cases(y, y1))\n  previous &lt;- rep(NA_real_, nlevels(panel$i))\n  previous[seed$i] &lt;- seed$y\n  targets &lt;- seq.int(origin + 1L, 160L)\n  out &lt;- vector(\"list\", length(targets))\n\n  ## Use each prediction as next week's lag; a missing price breaks that store's path.\n  for (t in targets) {\n    next_week &lt;- subset(panel, week == t)\n    next_week$y1 &lt;- previous[next_week$i]\n    next_week &lt;- subset(next_week, complete.cases(y1, x))\n    pred &lt;- as.numeric(predict(fit, newdata = next_week[c(\"y1\", \"x\", \"i\")]))\n    previous[] &lt;- NA_real_\n    previous[next_week$i] &lt;- pred\n    out[[t - origin]] &lt;- data.frame(origin, week = t, i = next_week$i, LL = pred)\n  }\n  do.call(rbind, out)\n}\n\n## Refit at each forecast origin with its saved bandwidths.\nbw &lt;- read.csv(\"tropicana_bandwidths.csv\")\npaths &lt;- lapply(seq_len(nrow(bw)), function(j) {\n  h &lt;- unlist(bw[j, c(\"y1\", \"x\", \"i\")], use.names = FALSE)\n  forecast_panel(bw$origin[j], h)\n})\npaths &lt;- do.call(rbind, paths)\n\n## Match forecasts by store, week, and origin before comparing errors.\nsaved &lt;- read.csv(\"forecasts.csv.gz\")\nsaved$i &lt;- factor(saved$store, levels = levels(panel$i))\nkeys &lt;- c(\"origin\", \"week\", \"i\")\nbenchmarks &lt;- c(\"OLS_store\", \"SUR_store\", \"AB\", \"AB_exogenous_price\")\nmodels &lt;- c(\"LL\", benchmarks)\nstopifnot(!anyDuplicated(paths[keys]), !anyDuplicated(saved[keys]))\nforecasts &lt;- merge(paths, saved[c(keys, \"actual\", benchmarks)], by = keys, all = TRUE)\nstopifnot(nrow(forecasts) == nrow(saved), all(complete.cases(forecasts)))\n\n## Score all forecasts from the last w origins through week 160.\nscore_window &lt;- function(w) {\n  rows &lt;- subset(forecasts, origin &gt;= 160L - w)\n  error &lt;- sweep(as.matrix(rows[models]), 1, rows$actual, \"-\")\n  data.frame(window = w, model = models, n = nrow(rows),\n             RMSE = sqrt(colMeans(error^2)), MAE = colMeans(abs(error)))\n}\nscores &lt;- do.call(rbind, lapply(c(4, 8, 12, 16), score_window))\nprint(scores, row.names = FALSE)",
+    "crumbs": [
+      "Examples",
+      "Dynamic Panel Forecasting"
+    ]
+  },
+  {
+    "objectID": "dynamic_panel.html#reference-and-scope",
+    "href": "dynamic_panel.html#reference-and-scope",
+    "title": "Forecasting with a Dynamic Panel",
+    "section": "Reference and scope",
+    "text": "Reference and scope\nThe store-week observations come from bayesm::orangeJuice. The forecasts condition on realized prices; they do not estimate a causal price effect.",
+    "crumbs": [
+      "Examples",
+      "Dynamic Panel Forecasting"
     ]
   }
 ]
