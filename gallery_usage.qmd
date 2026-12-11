@@ -8,6 +8,7 @@ include today up to the last refresh.
 ```{=html}
 <div class="gallery-usage" data-gallery-usage
      data-path-prefix="/gallery/"
+     data-unranked-page="/gallery/gallery_usage.html"
      data-endpoint="https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/summary">
 <p class="gallery-usage__status" data-usage-status role="status" aria-live="polite">
 Loading the current usage summary...
@@ -34,6 +35,7 @@ Loading the current usage summary...
 <p class="small" data-coverage aria-live="polite"></p>
 
 <h2>Most visited pages</h2>
+<p class="small">This usage page is not ranked. Its views are included in “Other pages” and in the total.</p>
 <div class="gallery-scroll-table gallery-usage__table">
 <table>
 <thead><tr><th scope="col">Gallery page</th><th scope="col">Page views</th></tr></thead>
@@ -154,4 +156,4 @@ A page needs five views to be named;
 need five visits to be listed, so their rows need not sum to total visits.
 The public summary contains no IP addresses or individual visit records.
 
-<script type="module" src="www/js/gallery-usage.js?v=history"></script>
+<script type="module" src="www/js/gallery-usage.js?v=ranking"></script>

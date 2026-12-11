@@ -190,16 +190,25 @@ function fillTable(root, selector, rows, labelKey, metricKey, pathPrefix = null)
 }
 
 function showTraffic(root, summary, total, pathPrefix) {
-  const other = requireCount(summary.otherPageViews, "other page views");
-  const shown = summary.topPages.reduce((n, row) => n + row.pageViews, 0);
+  let other = requireCount(summary.otherPageViews, "other page views");
+  const pages = [];
+  const unrankedPage = root.dataset.unrankedPage;
+  for (const row of summary.topPages) {
+    if (unrankedPage && row.path === unrankedPage) {
+      other += requireCount(row.pageViews, "unranked page views");
+    } else {
+      pages.push(row);
+    }
+  }
+  const shown = pages.reduce((n, row) => n + row.pageViews, 0);
   if (shown + other !== total || !summary.coverage?.length) {
     throw new TypeError("Incomplete traffic summary");
   }
   const utc = value => new Date(value).toISOString().slice(0, 16).replace("T", " ");
   const periods = summary.coverage.map(({ from, until }) => utc(from) + " to " + utc(until));
-  fillTable(root, "[data-table='pages']", summary.topPages, "path", "pageViews", pathPrefix);
+  fillTable(root, "[data-table='pages']", pages, "path", "pageViews", pathPrefix);
   const body = root.querySelector("[data-table='pages']");
-  if (!summary.topPages.length) body.replaceChildren();
+  if (!pages.length) body.replaceChildren();
   for (const [label, count] of [["Other pages", other], ["Total", total]]) {
     const row = body.insertRow();
     const heading = document.createElement("th");

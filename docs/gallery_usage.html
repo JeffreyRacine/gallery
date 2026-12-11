@@ -436,7 +436,7 @@ ul.task-list li input[type="checkbox"] {
 
 
 <p>Visits and page views for the Gallery refresh every six hours. Counts include today up to the last refresh.</p>
-<div class="gallery-usage" data-gallery-usage="" data-path-prefix="/gallery/" data-endpoint="https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/summary">
+<div class="gallery-usage" data-gallery-usage="" data-path-prefix="/gallery/" data-unranked-page="/gallery/gallery_usage.html" data-endpoint="https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/summary">
 <p class="gallery-usage__status" data-usage-status="" role="status" aria-live="polite">
 Loading the current usage summary...
 </p>
@@ -482,6 +482,7 @@ Loading the current usage summary...
 <p class="small" data-coverage="" aria-live="polite"></p>
 
 <h2 class="anchored">Most visited pages</h2>
+<p class="small">This usage page is not ranked. Its views are included in “Other pages” and in the total.</p>
 <div class="gallery-scroll-table gallery-usage__table">
 
 <table class="caption-top">
@@ -593,7 +594,7 @@ available from CRAN, R Observatory, and R-universe.
 <p>A <strong>page view</strong> is a page load recorded by Cloudflare Web Analytics. A <strong>visit</strong> begins with a direct arrival or a referral from another website and may include several page views. Neither count measures unique readers.</p>
 <p>We retain daily counts for this site alone. Only intervals that Cloudflare reports as unsampled are included. Earlier sampled estimates are not added to the totals. Days follow UTC. Readers who block analytics or JavaScript may be missed, and recognized bots are excluded.</p>
 <p>For the selected period, each detailed table lists at most 25 entries. A page needs five views to be named; <strong>Other pages</strong> includes all remaining views. Countries and referring sites need five visits to be listed, so their rows need not sum to total visits. The public summary contains no IP addresses or individual visit records.</p>
-<script type="module" src="www/js/gallery-usage.js?v=history"></script>
+<script type="module" src="www/js/gallery-usage.js?v=ranking"></script>
 
 
 </section>
