@@ -10,13 +10,14 @@ Public endpoints:
 ```text
 https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/summary
 https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/research-summary
+https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/calendar
 https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/package-reach
 ```
 
 ## Safety contract
 
-- The public API has three read-only routes: `GET /v1/summary`,
-  `GET /v1/research-summary`, and `GET /v1/package-reach`.
+- The public API exposes `GET /v1/summary`, `GET /v1/research-summary`,
+  `GET /v1/calendar`, and `GET /v1/package-reach`.
 - Query the shared beacon by UTC date. Restrict every metric to its site path
   before aggregating. Store page, country and referrer counts separately,
   not combinations of these dimensions or individual events.
@@ -31,7 +32,10 @@ https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/package-reach
 - The public `totals.allTime` and `allTime` tables combine those months.
   Never sum rolling snapshots or add the rolling window to the monthly totals.
   Coverage begins at the first unsampled interval, not the installation date.
-  Missing intervals remain gaps. Monthly detail stays private.
+  Missing intervals remain gaps. The calendar route publishes only coverage
+  and site-wide visit and page-view totals for elapsed UTC months. It checks
+  the underlying months, including the open month, against both cumulative
+  reports. Daily records and monthly breakdowns by dimension stay private.
 - The two rolling windows use today (partial) and the preceding 6 or 29 UTC
   dates. `coverage` gives the actual half-open intervals represented in the
   30-day window; `allTime.coverage` describes the cumulative figures. Gaps are
@@ -117,28 +121,35 @@ After the first scheduled event, check:
 ```sh
 curl -fsS https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/summary
 curl -fsS https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/research-summary
+curl -fsS https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/calendar
 curl -fsS https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/package-reach
 ```
 
-Both responses must match schema version 1, contain no credential or
+All responses must match schema version 1, contain no credential or
 account/site identifier, and report either `current` or `stale`. Reconcile
 traffic totals with Cloudflare and package counts with the named source windows.
 
 ## Monthly off-site backup
 
-The Gallery workflow **Back up cumulative site usage** saves one public
-`YYYY-MM.json` file for both sites on the separate `usage-backups` branch.
+The Gallery workflow **Back up cumulative site usage** saves two kinds of
+public files for both sites on the separate `usage-backups` branch.
 It runs at 09:43 UTC on the 8th, with retries on the 9th and 10th. Run it
-manually on `main` to start or retry the current month. An existing file is
-verified, never replaced. Check the Actions log if a month is missing.
+manually on `main` to retry. It never replaces an existing file. Check the
+Actions log if a month is missing or previously saved calendar figures differ.
 
-Each file contains cumulative visits, page views, coverage and the published
-tables as of `generatedAt`, not calendar-month totals. Do not add snapshots
-together. The usage pages count toward Other pages. The archive cannot restore
-private daily KV records, suppressed entries or individual visits. No
-Cloudflare credentials or additional GitHub secrets are needed.
+- `YYYY-MM.json` is the first cumulative snapshot saved that month, with its
+  actual cutoff (`generatedAt`), coverage and published tables. The usage pages
+  count toward Other pages. Do not add or difference these files for monthly plots.
+- `calendar-YYYY-MM.json` contains visits and page views **during** the named
+  UTC month, not a running total. The job backfills missing months after the
+  seven-day refresh window. For full-month plots use only `complete: true`.
+  November 2026 starts on the 26th. Partial coverage is marked `complete: false`;
+  an entirely missing month has null counts, distinct from observed zeros.
 
-To recover a report, download its JSON from the backup branch. From this
+The archive cannot restore private daily KV records, suppressed entries or
+individual visits. No Cloudflare credentials or additional GitHub secrets are needed.
+
+To recover a cumulative report, download its JSON from the backup branch. From this
 directory on `main`, verify it offline before using it (example):
 
 ```sh

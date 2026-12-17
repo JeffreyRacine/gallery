@@ -269,6 +269,51 @@ test("empty, malformed, inconsistent and truncated responses", () => {
   assert.equal(collect().sites["/gallery/"].pageViews,0);
 });
 
+test("calendar route reconciles both sites, excludes the open month and never exposes dimensions", async () => {
+  const env = environment();
+  const now = new Date("2027-01-08T06:17:00Z");
+  const read = async (_, options) => {
+    const date = JSON.parse(options.body).variables.since;
+    return Response.json(payload(date < "2026-11-26" ? 10 : 1));
+  };
+  for (let t = Date.parse("2026-11-26T06:17:00Z"); t <= +now; t += 86400000) {
+    await refreshTraffic(env, new Date(t), read);
+  }
+  const url = "https://worker.example/v1/calendar";
+  const get = () => handleRequest(new Request(url), env, now);
+  const kv = env.GALLERY_ANALYTICS_CACHE;
+  const writes = kv.putCount;
+  const report = await (await get()).json();
+  assert.equal(kv.putCount, writes);
+  assert.deepEqual(report, {
+    schemaVersion: 1, generatedAt: now.toISOString(), status: "current",
+    months: [
+      { month: "2026-11", complete: false,
+        coverage: [{ from: "2026-11-26T00:00:00.000Z", until: "2026-12-01T00:00:00.000Z" }],
+        gallery: { visits: 50, pageViews: 80 }, research: { visits: 200, pageViews: 400 } },
+      { month: "2026-12", complete: true,
+        coverage: [{ from: "2026-12-01T00:00:00.000Z", until: "2027-01-01T00:00:00.000Z" }],
+        gallery: { visits: 310, pageViews: 496 }, research: { visits: 1240, pageViews: 2480 } }
+    ]
+  });
+  assert.equal((await handleRequest(new Request(url, { method: "PUT" }), env, now)).status, 405);
+  const key = "traffic:month:v1:2026-12";
+  const original = kv.values.get(key);
+  for (const corrupt of [
+    record => record.sites["/research/"].visits++,
+    record => record.sites["/gallery/"].pageViews++,
+    record => record.coverage.pop(),
+    record => record.sampleInterval++
+  ]) {
+    const record = JSON.parse(original);
+    corrupt(record);
+    kv.values.set(key, JSON.stringify(record));
+    assert.equal((await get()).status, 503);
+  }
+  kv.values.delete(key);
+  assert.equal((await get()).status, 503);
+});
+
 test("handleRequest returns a stale last-known-good snapshot", async () => {
   const summary = once();
   const kv = new MemoryKV({ "gallery-analytics:summary:v1": JSON.stringify(summary) });

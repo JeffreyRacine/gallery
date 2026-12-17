@@ -23,7 +23,7 @@ jobs:
         with:
           sparse-checkout: cloudflare/gallery-analytics-worker
 
-      - name: Save one verified snapshot per UTC month
+      - name: Save cumulative snapshots and completed UTC calendar months
         shell: bash
         run: |
           set -euo pipefail
@@ -31,28 +31,39 @@ jobs:
           branch=usage-backups
           month=$(date -u +%Y-%m)
           file="$month.json"
-          copy="$RUNNER_TEMP/$file"
+          batch=$(mktemp -d "$RUNNER_TEMP/usage.XXXXXX")
           remote=$(git ls-remote --heads origin "refs/heads/$branch")
           if [[ -n "$remote" ]]; then
             git fetch --depth=1 origin "refs/heads/$branch"
             if git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
-              git show "FETCH_HEAD:$file" > "$copy"
-              node "$script" verify "$month" "$copy"
-              exit 0
+              git show "FETCH_HEAD:$file" > "$RUNNER_TEMP/prior.json"
+              node "$script" verify "$month" "$RUNNER_TEMP/prior.json"
             fi
           fi
 
-          node "$script" capture "$month" "$copy"
+          node "$script" archive "$month" "$batch"
           if [[ -n "$remote" ]]; then
             git switch -c "$branch" FETCH_HEAD
           else
             git switch --orphan "$branch"
           fi
-          cp "$copy" "$file"
-          git add -- "$file"
+          for source in "$batch"/*.json; do
+            name=$(basename "$source")
+            if [[ -f "$name" ]]; then
+              # Preserve the first cumulative cutoff. Past calendar totals must agree.
+              if [[ "$name" != "$file" ]]; then cmp "$name" "$source"; fi
+              continue
+            fi
+            cp "$source" "$name"
+            git add -- "$name"
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached --name-only > "$RUNNER_TEMP/added.txt"
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "Back up Gallery and Research usage for $month"
           git push origin "HEAD:refs/heads/$branch"
           git fetch --depth=1 origin "refs/heads/$branch"
-          git show "FETCH_HEAD:$file" | cmp - "$copy"
+          while read -r name; do
+            git show "FETCH_HEAD:$name" | cmp - "$batch/$name"
+          done < "$RUNNER_TEMP/added.txt"

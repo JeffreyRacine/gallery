@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateSummary } from "../src/schema.js";
+import { calendarWindows, counts } from "../src/calendar.js";
 
 const base = "https://gallery-analytics.gallery-analytics-worker.workers.dev/v1/";
 
@@ -83,6 +85,37 @@ export function snapshot(gallery, research, month, now = Date.now()) {
   return data;
 }
 
+// Recreate the expected coverage from the independently fetched cumulative feeds.
+// Only stable, calendar-specific fields belong in each immutable month file.
+export function calendarFiles(report, data) {
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.status, "current");
+  assert.equal(report.generatedAt, data.generatedAt, "Different calendar refresh time");
+  const expected = calendarWindows(data.coverage, data.generatedAt).slice(0, -1);
+  assert.equal(report.months.length, expected.length, "Missing or extra month");
+  const files = expected.map((window, i) => {
+    const row = report.months[i];
+    assert.equal(row.month, window.month);
+    assert.equal(row.complete, window.complete);
+    assert.deepEqual(row.coverage, window.coverage);
+    const file = { schemaVersion: 1, ...window };
+    for (const site of ["gallery", "research"]) {
+      if (!window.coverage.length) assert.equal(row[site], null);
+      file[site] = window.coverage.length ? counts(row[site]) : null;
+    }
+    return file;
+  });
+  for (const site of ["gallery", "research"]) {
+    for (const field of ["visits", "pageViews"]) {
+      const sum = files.reduce((n, row) => n + (row[site]?.[field] ?? 0), 0);
+      assert(sum <= data[site][field], "Monthly counts exceed cumulative total");
+    }
+  }
+  // Manual runs early in the month must not freeze days still being refreshed.
+  const stable = new Date(Date.parse(data.generatedAt) - 7 * 86400000).toISOString().slice(0, 7);
+  return files.filter(row => row.month < stable);
+}
+
 async function download(route) {
   const response = await fetch(base + route, { redirect: "error", signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error(`${route}: HTTP ${response.status}`);
@@ -90,10 +123,22 @@ async function download(route) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [, , operation, month, file] = process.argv;
-  if (operation === "capture") {
-    const [gallery, research] = await Promise.all([download("summary"), download("research-summary")]);
+  const [, , operation, month, target] = process.argv;
+  const file = operation === "archive" ? join(target, month + ".json") : target;
+  if (operation === "capture" || operation === "archive") {
+    const [gallery, research, calendar] = await Promise.all([
+      download("summary"), download("research-summary"),
+      operation === "archive" ? download("calendar") : null
+    ]);
     const data = snapshot(gallery, research, month);
+    if (operation === "archive") {
+      for (const row of calendarFiles(calendar, data)) {
+        const path = join(target, "calendar-" + row.month + ".json");
+        writeFileSync(path, JSON.stringify(row, null, 2) + "\n", { flag: "wx" });
+        assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), row);
+        console.log(row.month, row.complete ? "complete" : "incomplete coverage");
+      }
+    }
     writeFileSync(file, JSON.stringify(data, null, 2) + "\n", { flag: "wx" });
   } else {
     assert.equal(operation, "verify");

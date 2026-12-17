@@ -1,5 +1,6 @@
 import { aggregate, collectDay, summarize, validateSummary } from "./schema.js";
 import { validatePackageReach } from "./package-reach-schema.js";
+import { calendarWindows, counts } from "./calendar.js";
 
 const GRAPHQL_ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
 const SNAPSHOT_KEY = "gallery-analytics:summary:v1";
@@ -375,6 +376,50 @@ export async function loadResearchSnapshot(env) {
   return validateSummary(JSON.parse(stored));
 }
 
+// Only the backup route reads month records. Do not expose their private tables.
+async function loadCalendar(env, now) {
+  const [gallery, research] = await Promise.all([loadSnapshot(env), loadResearchSnapshot(env)]);
+  const { generatedAt, allTime } = gallery;
+  if (generatedAt !== research.generatedAt ||
+      JSON.stringify(allTime.coverage) !== JSON.stringify(research.allTime.coverage)) {
+    throw new Error("Site summaries are out of sync");
+  }
+  const sites = [
+    ["gallery", env.GALLERY_PATH_PREFIX || "/gallery/", gallery],
+    ["research", env.RESEARCH_PATH_PREFIX || "/research/", research]
+  ];
+  const windows = calendarWindows(allTime.coverage, generatedAt);
+  const months = [];
+  for (let i = 0; i < windows.length; i += 100) {
+    const batch = windows.slice(i, i + 100);
+    const keys = batch.map(w => "traffic:month:v1:" + w.month);
+    const stored = await env.GALLERY_ANALYTICS_CACHE.get(keys, "json");
+    for (const [j, window] of batch.entries()) {
+      const record = stored.get(keys[j]);
+      if (record?.sampleInterval !== 1 ||
+          JSON.stringify(record.coverage) !== JSON.stringify(window.coverage)) {
+        throw new Error("Month and summary coverage differ");
+      }
+      const row = { ...window };
+      for (const [name, prefix] of sites) {
+        const totals = counts(record.sites[prefix]);
+        if (!window.coverage.length && totals.pageViews) throw new Error("Counts without coverage");
+        row[name] = window.coverage.length ? totals : null;
+      }
+      months.push(row);
+    }
+  }
+  // Reconcile including the open month, then omit it from the public response.
+  for (const [name, , summary] of sites) {
+    for (const field of ["visits", "pageViews"]) {
+      const sum = months.reduce((n, row) => n + (row[name]?.[field] ?? 0), 0);
+      if (sum !== summary.totals.allTime[field]) throw new Error("Calendar totals disagree");
+    }
+  }
+  months.pop();
+  return { schemaVersion: 1, generatedAt, status: publicSnapshot(gallery, env, now).status, months };
+}
+
 export async function loadPackageReach(env) {
   if (!env.GALLERY_ANALYTICS_CACHE || typeof env.GALLERY_ANALYTICS_CACHE.get !== "function") {
     throw new TypeError("GALLERY_ANALYTICS_CACHE binding is required");
@@ -424,6 +469,7 @@ export async function handleRequest(request, env, now = new Date()) {
 
   const knownPath = url.pathname === "/v1/summary"
     || url.pathname === "/v1/research-summary"
+    || url.pathname === "/v1/calendar"
     || url.pathname === "/v1/package-reach";
   if (!knownPath) {
     return jsonResponse(request, env, { error: "Not found" }, 404, "no-store");
@@ -436,6 +482,9 @@ export async function handleRequest(request, env, now = new Date()) {
   }
 
   try {
+    if (url.pathname === "/v1/calendar") {
+      return jsonResponse(request, env, await loadCalendar(env, now));
+    }
     if (url.pathname === "/v1/package-reach") {
       const packageReach = await loadPackageReach(env);
       if (!packageReach) {
