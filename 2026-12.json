@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-17T12:17:23.085Z",
+  "coverage": [
+    {
+      "from": "2026-11-26T00:00:00.000Z",
+      "until": "2026-12-17T12:17:23.085Z"
+    }
+  ],
+  "gallery": {
+    "visits": 150,
+    "pageViews": 285,
+    "topPages": [
+      {
+        "path": "/gallery/",
+        "pageViews": 71
+      },
+      {
+        "path": "/gallery/significance_and_specification.html",
+        "pageViews": 21
+      },
+      {
+        "path": "/gallery/video_demos.html",
+        "pageViews": 15
+      },
+      {
+        "path": "/gallery/classification_modes.html",
+        "pageViews": 13
+      },
+      {
+        "path": "/gallery/quickstarts.html",
+        "pageViews": 12
+      },
+      {
+        "path": "/gallery/causal_inference.html",
+        "pageViews": 11
+      },
+      {
+        "path": "/gallery/doubly_robust_cate.html",
+        "pageViews": 10
+      },
+      {
+        "path": "/gallery/semiparametric_models.html",
+        "pageViews": 10
+      },
+      {
+        "path": "/gallery/code_catalog.html",
+        "pageViews": 9
+      },
+      {
+        "path": "/gallery/difference_in_differences.html",
+        "pageViews": 9
+      },
+      {
+        "path": "/gallery/interactive.html",
+        "pageViews": 9
+      },
+      {
+        "path": "/gallery/kernel_primer.html",
+        "pageViews": 8
+      },
+      {
+        "path": "/gallery/R_RStudio.html",
+        "pageViews": 8
+      },
+      {
+        "path": "/gallery/regression.html",
+        "pageViews": 8
+      },
+      {
+        "path": "/gallery/density_distribution_quantiles.html",
+        "pageViews": 6
+      },
+      {
+        "path": "/gallery/multivariate_regression.html",
+        "pageViews": 6
+      },
+      {
+        "path": "/gallery/runtime_and_scaling.html",
+        "pageViews": 6
+      },
+      {
+        "path": "/gallery/crs.html",
+        "pageViews": 5
+      },
+      {
+        "path": "/gallery/dynamic_panel.html",
+        "pageViews": 5
+      },
+      {
+        "path": "/gallery/plotting_and_intervals.html",
+        "pageViews": 5
+      }
+    ],
+    "otherPageViews": 38,
+    "topCountries": [
+      {
+        "country": "CA",
+        "visits": 49
+      },
+      {
+        "country": "CN",
+        "visits": 38
+      },
+      {
+        "country": "US",
+        "visits": 30
+      },
+      {
+        "country": "SG",
+        "visits": 15
+      },
+      {
+        "country": "ES",
+        "visits": 6
+      },
+      {
+        "country": "IE",
+        "visits": 5
+      }
+    ],
+    "topReferrers": [
+      {
+        "host": "Direct or unavailable",
+        "visits": 137
+      }
+    ]
+  },
+  "research": {
+    "visits": 27,
+    "pageViews": 55,
+    "topPages": [
+      {
+        "path": "/research/",
+        "pageViews": 23
+      },
+      {
+        "path": "/research/books.html",
+        "pageViews": 9
+      },
+      {
+        "path": "/research/resources.html",
+        "pageViews": 7
+      }
+    ],
+    "otherPageViews": 16,
+    "topCountries": [
+      {
+        "country": "CA",
+        "visits": 13
+      },
+      {
+        "country": "US",
+        "visits": 10
+      }
+    ],
+    "topReferrers": [
+      {
+        "host": "Direct or unavailable",
+        "visits": 21
+      },
+      {
+        "host": "www.google.com",
+        "visits": 6
+      }
+    ]
+  }
+}
