@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "month": "2026-11",
+  "complete": false,
+  "coverage": [
+    {
+      "from": "2026-11-26T00:00:00.000Z",
+      "until": "2026-12-01T00:00:00.000Z"
+    }
+  ],
+  "gallery": {
+    "visits": 45,
+    "pageViews": 87
+  },
+  "research": {
+    "visits": 5,
+    "pageViews": 10
+  }
+}
