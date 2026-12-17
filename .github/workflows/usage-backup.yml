@@ -1,0 +1,58 @@
+name: Back up cumulative site usage
+
+on:
+  schedule:
+    # Retry on the following two days if the feeds were stale or out of sync.
+    - cron: "43 9 8-10 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-usage-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.repository == 'JeffreyRacine/gallery' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: cloudflare/gallery-analytics-worker
+
+      - name: Save one verified snapshot per UTC month
+        shell: bash
+        run: |
+          set -euo pipefail
+          script=cloudflare/gallery-analytics-worker/scripts/backup-usage.mjs
+          branch=usage-backups
+          month=$(date -u +%Y-%m)
+          file="$month.json"
+          copy="$RUNNER_TEMP/$file"
+          remote=$(git ls-remote --heads origin "refs/heads/$branch")
+          if [[ -n "$remote" ]]; then
+            git fetch --depth=1 origin "refs/heads/$branch"
+            if git cat-file -e "FETCH_HEAD:$file" 2>/dev/null; then
+              git show "FETCH_HEAD:$file" > "$copy"
+              node "$script" verify "$month" "$copy"
+              exit 0
+            fi
+          fi
+
+          node "$script" capture "$month" "$copy"
+          if [[ -n "$remote" ]]; then
+            git switch -c "$branch" FETCH_HEAD
+          else
+            git switch --orphan "$branch"
+          fi
+          cp "$copy" "$file"
+          git add -- "$file"
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Back up Gallery and Research usage for $month"
+          git push origin "HEAD:refs/heads/$branch"
+          git fetch --depth=1 origin "refs/heads/$branch"
+          git show "FETCH_HEAD:$file" | cmp - "$copy"

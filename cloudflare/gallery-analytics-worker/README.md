@@ -124,6 +124,27 @@ Both responses must match schema version 1, contain no credential or
 account/site identifier, and report either `current` or `stale`. Reconcile
 traffic totals with Cloudflare and package counts with the named source windows.
 
+## Monthly off-site backup
+
+The Gallery workflow **Back up cumulative site usage** saves one public
+`YYYY-MM.json` file for both sites on the separate `usage-backups` branch.
+It runs at 09:43 UTC on the 8th, with retries on the 9th and 10th. Run it
+manually on `main` to start or retry the current month. An existing file is
+verified, never replaced. Check the Actions log if a month is missing.
+
+Each file contains cumulative visits, page views, coverage and the published
+tables as of `generatedAt`, not calendar-month totals. Do not add snapshots
+together. The usage pages count toward Other pages. The archive cannot restore
+private daily KV records, suppressed entries or individual visits. No
+Cloudflare credentials or additional GitHub secrets are needed.
+
+To recover a report, download its JSON from the backup branch. From this
+directory on `main`, verify it offline before using it (example):
+
+```sh
+node scripts/backup-usage.mjs verify 2026-12 /path/to/2026-12.json
+```
+
 ## Rollback
 
 Roll back the Worker version without deleting the KV namespace or rotating unrelated package-ingest credentials. Keep the daily records. Do not republish legacy host-wide totals as site-specific counts.
